@@ -83,12 +83,13 @@ Bitwarden or prompts for a token. With direnv, run the commands from the
 checkout, using the one-shot tool shell when the loaded shell does not expose
 the tools. Without direnv, run them from a normal shell in the checkout.
 
-After the host's Attic daemon settings are active and CI has published the
-outputs for the revision you build, ordinary `nix run` uses the cache without
-per-command flags. Installing the credential alone does not configure a host or
-publish its system closure: the daemon settings are a separate change, and the
-laptop's Attic configuration and system publication remain a separate
-follow-up.
+After the host's Attic daemon settings are active and the CI run for a `main`
+revision has published it, building that revision substitutes from the cache
+instead of compiling. CI publishes the desktop, laptop and console closures
+automatically on every push to `main`, so a pushed revision is available to
+every host without a manual publish step. Installing the credential alone does
+not configure a host or activate the result: the daemon settings are a separate
+change, and activation and state stay separate.
 
 ## Desktop session
 
