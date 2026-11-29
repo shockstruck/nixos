@@ -1,50 +1,30 @@
 ---
-# Publishes Nix build outputs from the checked-out `main` revision to the
+# Publishes the desktop, laptop and console system closures from `main` to the
 # private Attic binary cache.
+#
+# Every push to `main` builds all three hosts; there is no repository-variable
+# opt-in and no per-revision approval hold. A manual `workflow_dispatch` runs
+# the same thing for the current `main`.
 #
 # Two jobs, one trust boundary each:
 #
 #   build   GitHub-hosted, sandboxed, no deployment environment and no
-#           Attic credentials. Builds the disposable smoke path (and the
-#           cleared pilot targets when that hold is lifted), exports just the
-#           manifest paths and their closures to a zstd file:// cache, and
-#           transfers the export plus a run-bound manifest as an artifact.
+#           Attic credentials. One matrix leg per host builds that host's
+#           system toplevel, the generic activator and a disposable smoke
+#           path, exports just the manifest paths and their closures to a
+#           zstd file:// cache, and transfers the export plus a run-bound
+#           manifest as an artifact.
 #   publish Dedicated runner, no build slots and no remote builders. Imports
 #           that exact same-run artifact, and only then authenticates and
 #           uploads. It never evaluates a repository installable.
 #
-# The smoke run, the console pilot and the two per-host full modes use the
-# same two-job path. `full-pilot` stays on hold until the parent clears the
-# console closure for public artifact access and sets the repository
-# variable ATTIC_FULL_PILOT_ENABLED.
-#
-# `laptop-full` and `desktop-full` are manual-only and have their own hold:
-# each requires ATTIC_LAPTOP_APPROVED_REVISION or
-# ATTIC_DESKTOP_APPROVED_REVISION to name this exact dispatched `main`
-# revision. That variable is maintained independently of the console
-# clearance and of automatic smoke pushes, and may only be set once the
-# parent has cleared that host's entire exported closure - not just the
-# Attic endpoint or the artifact lifetime - for public GitHub Actions
-# artifact access and redistribution. Without that clearance the closure
-# needs a private transfer design instead.
+# `attic push` uploads each path's closure by default, so pushing the
+# toplevel publishes the whole system. The pull side is already wired on all
+# three hosts.
 name: Attic publish
 
 on:
   workflow_dispatch:
-    inputs:
-      mode:
-        description: "smoke is the default preflight round trip. full-pilot and the host *-full modes are manual-only and gated by their approval variables."
-        type: choice
-        options:
-          - smoke
-          - full-pilot
-          - laptop-full
-          - desktop-full
-        default: smoke
-      standalone_target:
-        description: "full-pilot only: the Lead-cleared flake attribute path of the standalone target, for example packages.x86_64-linux.wallpapers."
-        required: false
-        type: string
   push:
     branches:
       - main
@@ -59,19 +39,24 @@ permissions: {}
 jobs:
   build:
     name: Build (sandboxed, no credentials)
-    # Manual runs and the optional push run must both target `main`. A push
-    # is a smoke test only, and only when the repository variable opts in;
-    # nothing publishes automatically by default.
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' || vars.ATTIC_AUTO_PUBLISH == 'true')
+    # Both a push to `main` and a manual dispatch must target `main`.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 360
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [desktop, laptop, console]
     env:
-      MODE: ${{ inputs.mode || 'smoke' }}
+      HOST: ${{ matrix.host }}
     steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
+        with:
+          tool-cache: true
+
       - name: Check out the dispatched main revision
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -79,12 +64,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
-      - name: Validate the dispatch before building
-        env:
-          STANDALONE_TARGET: ${{ inputs.standalone_target }}
-          FULL_PILOT_ENABLED: ${{ vars.ATTIC_FULL_PILOT_ENABLED }}
-          LAPTOP_APPROVED_REVISION: ${{ vars.ATTIC_LAPTOP_APPROVED_REVISION }}
-          DESKTOP_APPROVED_REVISION: ${{ vars.ATTIC_DESKTOP_APPROVED_REVISION }}
+      - name: Validate the run before building
         run: |
           set -euo pipefail
 
@@ -92,68 +72,11 @@ jobs:
 
           [ "${GITHUB_REF:-}" = "refs/heads/main" ] \
             || fail "This job must run from refs/heads/main, not '${GITHUB_REF:-unknown}'."
+          [ -n "${HOST:-}" ] || fail "The host matrix leg is unset."
           [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] \
-            || fail "The checkout is not the dispatched revision."
+            || fail "The checkout is not this run's revision."
 
-          mode="${MODE:-smoke}"
-          case "$mode" in
-            smoke|full-pilot|laptop-full|desktop-full) ;;
-            *) fail "Unknown mode '$mode'." ;;
-          esac
-
-          if [ "$mode" != "smoke" ] && [ "${GITHUB_EVENT_NAME:-}" != "workflow_dispatch" ]; then
-            fail "'$mode' is manual-only and cannot run from '${GITHUB_EVENT_NAME:-unknown}'."
-          fi
-
-          if [ "$mode" = "full-pilot" ]; then
-            # The hold is deliberately outside this file: it may only be
-            # lifted once the parent has cleared the closure for public
-            # artifact access and redistribution.
-            [ "${FULL_PILOT_ENABLED:-}" = "true" ] \
-              || fail "full-pilot is on hold: set the repository variable ATTIC_FULL_PILOT_ENABLED=true only after the parent clears the closure for public artifact access. No full closure was built."
-            [ -n "${STANDALONE_TARGET:-}" ] \
-              || fail "full-pilot requires standalone_target naming the Lead-cleared redistributable target."
-            case "$STANDALONE_TARGET" in
-              *.*) ;;
-              *) fail "standalone_target must be a dotted flake attribute path, for example packages.x86_64-linux.example." ;;
-            esac
-            case "$STANDALONE_TARGET" in
-              *[!A-Za-z0-9._-]*|.*|*..*|*.) fail "standalone_target may only contain [A-Za-z0-9._-] and must not start or end with a dot or contain '..'." ;;
-            esac
-          fi
-
-          case "$mode" in
-            laptop-full|desktop-full)
-              # These modes are independent of the console pilot clearance
-              # and of automatic smoke pushes: only the host-specific
-              # approval variable can authorize the host closure, and it
-              # must name this exact dispatched revision. It stays unset
-              # until the parent clears the host's whole exported closure
-              # for public artifact access and redistribution.
-              [ -z "${STANDALONE_TARGET:-}" ] \
-                || fail "$mode uses a fixed installable allowlist and does not accept standalone_target."
-              if [ "$mode" = "laptop-full" ]; then
-                host=laptop
-                approval_var=ATTIC_LAPTOP_APPROVED_REVISION
-                approved="${LAPTOP_APPROVED_REVISION:-}"
-              else
-                host=desktop
-                approval_var=ATTIC_DESKTOP_APPROVED_REVISION
-                approved="${DESKTOP_APPROVED_REVISION:-}"
-              fi
-              [ -n "$approved" ] \
-                || fail "$approval_var is not set: $mode cannot build $host outputs until the exact cleared main revision is approved there."
-              case "$approved" in
-                *[!0-9a-f]*) fail "$approval_var is not a lowercase 40-character commit SHA." ;;
-              esac
-              [ "${#approved}" -eq 40 ] \
-                || fail "$approval_var is not a lowercase 40-character commit SHA."
-              [ "$approved" = "$GITHUB_SHA" ] \
-                || fail "$approval_var '$approved' is not the dispatched revision '$GITHUB_SHA'; refusing to build $host outputs."
-              ;;
-          esac
-
-          echo "mode=$mode revision=$GITHUB_SHA standalone_target=${STANDALONE_TARGET:-none}"
+          echo "host=$HOST revision=$GITHUB_SHA"
 
       # The hosted builder is the only place a build may run. Its kernel
       # supports the user namespaces Nix needs for the sandbox; Ubuntu
@@ -203,10 +126,7 @@ jobs:
           printf 'smoke\t%s\n' "$smoke_path" > "$RUNNER_TEMP/attic-rows.tsv"
           echo "Built smoke path: $smoke_path"
 
-      - name: Build the cleared full-pilot outputs
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'full-pilot' }}
-        env:
-          STANDALONE_TARGET: ${{ inputs.standalone_target }}
+      - name: Build the host closure and activator
         run: |
           set -euo pipefail
 
@@ -224,44 +144,7 @@ jobs:
             echo "Built $label: $path"
           }
 
-          build "console-toplevel" '.#nixosConfigurations.console.config.system.build.toplevel'
-          build "activate" '.#packages.x86_64-linux.activate'
-          build "standalone" ".#$STANDALONE_TARGET"
-
-      - name: Build the cleared host outputs
-        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'laptop-full' || inputs.mode == 'desktop-full') }}
-        run: |
-          set -euo pipefail
-
-          rows="$RUNNER_TEMP/attic-rows.tsv"
-
-          build() {
-            label="$1"
-            target="$2"
-            path="$(nix build --no-link --print-out-paths --no-write-lock-file "$target")"
-            [ -n "$path" ] && [ -e "$path" ] || {
-              echo "::error::The $label build produced no store path."
-              return 1
-            }
-            printf '%s\t%s\n' "$label" "$path" >> "$rows"
-            echo "Built $label: $path"
-          }
-
-          # A fixed allowlist, not an input: the dispatcher selects a host
-          # mode and this step decides the one installable that may be
-          # built. No arbitrary target is reachable from these modes.
-          case "${MODE:-}" in
-            laptop-full)
-              build "laptop-toplevel" '.#nixosConfigurations.laptop.config.system.build.toplevel'
-              ;;
-            desktop-full)
-              build "desktop-toplevel" '.#nixosConfigurations.desktop.config.system.build.toplevel'
-              ;;
-            *)
-              echo "::error::The host build step ran with mode '${MODE:-}'."
-              exit 1
-              ;;
-          esac
+          build "${HOST}-toplevel" ".#nixosConfigurations.${HOST}.config.system.build.toplevel"
           build "activate" '.#packages.x86_64-linux.activate'
 
       - name: Build the pinned Attic client
@@ -315,7 +198,7 @@ jobs:
             printf 'run-id\t%s\n' "$GITHUB_RUN_ID"
             printf 'run-attempt\t%s\n' "$GITHUB_RUN_ATTEMPT"
             printf 'revision\t%s\n' "$GITHUB_SHA"
-            printf 'mode\t%s\n' "$MODE"
+            printf 'host\t%s\n' "$HOST"
             for row in "${rows[@]}"; do
               printf 'output\t%s\n' "$row"
             done
@@ -329,7 +212,7 @@ jobs:
       - name: Upload the same-run manifest and export
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: attic-publish-${{ github.run_id }}-${{ github.run_attempt }}
+          name: attic-publish-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.host }}
           path: ${{ runner.temp }}/attic-artifact
           if-no-files-found: error
           retention-days: 1
@@ -342,15 +225,10 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "### Attic build (${MODE:-smoke})"
+            echo "### Attic build (${HOST})"
             echo ""
             echo "- revision: $GITHUB_SHA"
-            case "${MODE:-smoke}" in
-              full-pilot) echo "- target: .#nixosConfigurations.console.config.system.build.toplevel" ;;
-              laptop-full) echo "- target: .#nixosConfigurations.laptop.config.system.build.toplevel" ;;
-              desktop-full) echo "- target: .#nixosConfigurations.desktop.config.system.build.toplevel" ;;
-            esac
-            echo "- artifact: attic-publish-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT (1 day)"
+            echo "- artifact: attic-publish-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$HOST (1 day)"
             echo "- sandbox: on, no deployment environment or Attic credentials"
             echo ""
             if [ -f "$RUNNER_TEMP/attic-rows.tsv" ]; then
@@ -369,9 +247,14 @@ jobs:
   publish:
     name: Publish (no builds)
     needs: build
-    # The build job already enforces main and the automatic opt-in; this is
-    # defence in depth plus the environment's main-only branch policy.
-    if: github.ref == 'refs/heads/main'
+    # The build job already enforces main; this is defence in depth plus the
+    # environment's main-only branch policy. `!cancelled()` lets the hosts
+    # that did build publish when another leg failed.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [desktop, laptop, console]
     runs-on: nixos-attic-publisher
     timeout-minutes: 330
     environment: attic-publish
@@ -379,7 +262,7 @@ jobs:
     permissions:
       actions: read
     env:
-      MODE: ${{ inputs.mode || 'smoke' }}
+      HOST: ${{ matrix.host }}
       ATTIC_CACHE_NAME: nixos
       ATTIC_ENDPOINT: http://attic.selfhosted.svc.cluster.local:8080
       ATTIC_SUBSTITUTER_URL: http://attic.selfhosted.svc.cluster.local:8080/nixos
@@ -388,8 +271,6 @@ jobs:
       - name: Validate the publisher inputs and prerequisites
         env:
           ATTIC_CACHE_PUBLIC_KEY: ${{ vars.ATTIC_CACHE_PUBLIC_KEY }}
-          LAPTOP_APPROVED_REVISION: ${{ vars.ATTIC_LAPTOP_APPROVED_REVISION }}
-          DESKTOP_APPROVED_REVISION: ${{ vars.ATTIC_DESKTOP_APPROVED_REVISION }}
         run: |
           set -euo pipefail
 
@@ -397,45 +278,9 @@ jobs:
 
           [ "${GITHUB_REF:-}" = "refs/heads/main" ] \
             || fail "This job must run from refs/heads/main, not '${GITHUB_REF:-unknown}'."
+          [ -n "${HOST:-}" ] || fail "The host matrix leg is unset."
           [ -n "${ATTIC_CACHE_PUBLIC_KEY:-}" ] \
             || fail "ATTIC_CACHE_PUBLIC_KEY is not set as a repository or environment variable. Copy the cache's public signing key there."
-
-          mode="${MODE:-smoke}"
-          case "$mode" in
-            smoke|full-pilot|laptop-full|desktop-full) ;;
-            *) fail "Unknown mode '$mode'." ;;
-          esac
-
-          if [ "$mode" != "smoke" ] && [ "${GITHUB_EVENT_NAME:-}" != "workflow_dispatch" ]; then
-            fail "'$mode' is manual-only and cannot publish from '${GITHUB_EVENT_NAME:-unknown}'."
-          fi
-
-          case "$mode" in
-            laptop-full|desktop-full)
-              # An independent re-check, on the publisher side and before
-              # any artifact is imported or a credential exists. The build
-              # job's own gate is not trusted here: the selected mode's
-              # host and exact revision must be approved again.
-              if [ "$mode" = "laptop-full" ]; then
-                host=laptop
-                approval_var=ATTIC_LAPTOP_APPROVED_REVISION
-                approved="${LAPTOP_APPROVED_REVISION:-}"
-              else
-                host=desktop
-                approval_var=ATTIC_DESKTOP_APPROVED_REVISION
-                approved="${DESKTOP_APPROVED_REVISION:-}"
-              fi
-              [ -n "$approved" ] \
-                || fail "$approval_var is not set: $mode cannot import or publish $host outputs until the exact cleared main revision is approved there."
-              case "$approved" in
-                *[!0-9a-f]*) fail "$approval_var is not a lowercase 40-character commit SHA." ;;
-              esac
-              [ "${#approved}" -eq 40 ] \
-                || fail "$approval_var is not a lowercase 40-character commit SHA."
-              [ "$approved" = "$GITHUB_SHA" ] \
-                || fail "$approval_var '$approved' is not this revision '$GITHUB_SHA'; refusing to import or publish $host outputs."
-              ;;
-          esac
 
           [ -d /nix ] || fail "/nix is not mounted on this runner."
           [ -w /nix ] || fail "/nix is not writable by $(id -un) ($(id -u):$(id -g))."
@@ -445,7 +290,7 @@ jobs:
           done
           df -h /nix
 
-          echo "mode=$mode revision=$GITHUB_SHA"
+          echo "host=$HOST revision=$GITHUB_SHA"
 
       # A prebuilt, hash-pinned single-user Nix. This deliberately does not
       # use the installer action: its pinned script runs `nix-env -i` to
@@ -508,7 +353,7 @@ jobs:
       - name: Download the same-run build artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: attic-publish-${{ github.run_id }}-${{ github.run_attempt }}
+          name: attic-publish-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.host }}
           path: ${{ env.ARTIFACT_DIR }}
 
       - name: Validate the run-bound manifest
@@ -532,7 +377,7 @@ jobs:
           run_id=""
           attempt=""
           revision=""
-          mode=""
+          manifest_host=""
 
           while IFS=$'\t' read -r kind field1 field2 rest; do
             [ -n "$kind" ] || fail "Blank line in manifest."
@@ -555,9 +400,9 @@ jobs:
                 [ -z "$revision" ] || fail "Duplicate revision row."
                 revision="$field1"
                 ;;
-              mode)
-                [ -z "$mode" ] || fail "Duplicate mode row."
-                mode="$field1"
+              host)
+                [ -z "$manifest_host" ] || fail "Duplicate host row."
+                manifest_host="$field1"
                 ;;
               output)
                 [ -n "$field1" ] && [ -n "$field2" ] || fail "Malformed output row."
@@ -579,18 +424,12 @@ jobs:
           [ "$run_id" = "$GITHUB_RUN_ID" ] || fail "Manifest run-id '$run_id' is not this run '$GITHUB_RUN_ID'."
           [ "$attempt" = "$GITHUB_RUN_ATTEMPT" ] || fail "Manifest run-attempt '$attempt' is not this attempt '$GITHUB_RUN_ATTEMPT'."
           [ "$revision" = "$GITHUB_SHA" ] || fail "Manifest revision '$revision' is not this revision '$GITHUB_SHA'."
-          [ "$mode" = "${MODE:-smoke}" ] || fail "Manifest mode '$mode' is not this run's mode '${MODE:-smoke}'."
+          [ "$manifest_host" = "$HOST" ] || fail "Manifest host '$manifest_host' is not this leg's host '$HOST'."
           [ -n "$tool" ] || fail "The manifest has no attic-client tool row."
 
-          case "$mode" in
-            smoke) expected=("smoke") ;;
-            full-pilot) expected=("smoke" "console-toplevel" "activate" "standalone") ;;
-            laptop-full) expected=("smoke" "laptop-toplevel" "activate") ;;
-            desktop-full) expected=("smoke" "desktop-toplevel" "activate") ;;
-            *) fail "Unknown manifest mode '$mode'." ;;
-          esac
+          expected=("smoke" "${HOST}-toplevel" "activate")
           [ "${#outputs[@]}" -eq "${#expected[@]}" ] \
-            || fail "The manifest has ${#outputs[@]} output rows; mode '$mode' requires ${#expected[@]}."
+            || fail "The manifest has ${#outputs[@]} output rows; host '$HOST' requires ${#expected[@]}."
           for want in "${expected[@]}"; do
             [ -n "${out_labels[$want]:-}" ] || fail "The manifest is missing output '$want'."
           done
@@ -613,7 +452,7 @@ jobs:
           printf '%s\n' "${outputs[@]}" "$tool" > "$RUNNER_TEMP/attic-import-paths"
           printf '%s\n' "${out_labels[smoke]}" > "$RUNNER_TEMP/attic-smoke-path"
 
-          echo "Manifest validated: run=$run_id attempt=$attempt revision=$revision mode=$mode outputs=${#outputs[@]} tool=attic-client"
+          echo "Manifest validated: run=$run_id attempt=$attempt revision=$revision host=$manifest_host outputs=${#outputs[@]} tool=attic-client"
 
       - name: Import the same-run artifact before any credential exists
         run: |
@@ -785,14 +624,10 @@ jobs:
           set -euo pipefail
 
           {
-            echo "### Attic publish (${MODE:-smoke})"
+            echo "### Attic publish (${HOST})"
             echo ""
             echo "- revision: $GITHUB_SHA"
-            case "${MODE:-smoke}" in
-              full-pilot) echo "- target: .#nixosConfigurations.console.config.system.build.toplevel" ;;
-              laptop-full) echo "- target: .#nixosConfigurations.laptop.config.system.build.toplevel" ;;
-              desktop-full) echo "- target: .#nixosConfigurations.desktop.config.system.build.toplevel" ;;
-            esac
+            echo "- host: $HOST"
             echo "- publish job status: $JOB_STATUS"
             echo ""
 
