@@ -1,11 +1,15 @@
-# Flashing Echo devices from the laptop: firebreak, adb, a Chromium for the
-# EchoMuse WebUSB/Web Serial wizard, and the USB access they need. Laptop only
-# — nothing here touches modules/, so the desktop and console are unaffected.
+# Flashing Echo devices from the laptop: firebreak, the README's uvx runner and
+# its libusb and curl prerequisites, adb, a Chromium for the EchoMuse
+# WebUSB/Web Serial wizard, and the USB access they need. Laptop only — nothing
+# here touches modules/, so the desktop and console are unaffected.
 { config, lib, pkgs, ... }:
 {
   environment.systemPackages = [
     (pkgs.callPackage ../../../packages/firebreak.nix { })
+    pkgs.uv
     pkgs.android-tools
+    pkgs.libusb1
+    pkgs.curl
     pkgs.chromium
   ];
 
