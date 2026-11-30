@@ -148,8 +148,8 @@ with one `writeTextFile` installing `/lib/udev/rules.d/51-esp-flashing.rules`. T
 covers `10c4:ea60` (CP210x), `1a86:7523`/`1a86:55d4` (CH340/CH9102), `0403:6001` (FTDI) and
 `303a:1001`/`303a:0002` (Espressif native USB), each with a `SUBSYSTEM=="usb"` node rule and
 a `SUBSYSTEM=="tty"` rule (`MODE="0660"`, `GROUP="dialout"`, `TAG+="uaccess"`), plus
-`ID_MM_DEVICE_IGNORE` tty rules for vendors `303a` and `1a86` so ModemManager leaves the
-serial port alone mid-flash. Like `echo-flashing.nix`, it is a udev package rather than
+`ID_MM_DEVICE_IGNORE` tty rules for vendors `10c4`, `1a86`, `0403` and `303a` so ModemManager
+leaves the serial port alone mid-flash. Like `echo-flashing.nix`, it is a udev package rather than
 `services.udev.extraRules`, whose `99-local.rules` sorts after the uaccess step.
 
 `configurations/home/kevin.nix` defines the shared home configuration (`me =

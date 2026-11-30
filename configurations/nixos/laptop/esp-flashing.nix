@@ -28,8 +28,9 @@
   # Shipped as a udev package, not services.udev.extraRules: extraRules is
   # 99-local.rules, which sorts after systemd's 73-seat-late.rules uaccess step,
   # so TAG+="uaccess" would never take effect. Each bridge gets a usb-node rule
-  # and a tty rule; the 303a (Espressif native USB) and 1a86 (WCH) tty rules
-  # also keep ModemManager off the CDC-ACM/serial port mid-flash.
+  # and a tty rule; a tty rule for every bridge vendor (10c4 CP210x, 1a86 WCH,
+  # 0403 FTDI, 303a Espressif native USB) also keeps ModemManager, which
+  # NetworkManager enables by default, off the serial port mid-flash.
   services.udev.packages = [
     (pkgs.writeTextFile {
       name = "esp-flashing-udev-rules";
@@ -47,8 +48,10 @@
         SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6001", MODE="0660", GROUP="dialout", TAG+="uaccess"
         SUBSYSTEM=="tty", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="1001", MODE="0660", GROUP="dialout", TAG+="uaccess"
         SUBSYSTEM=="tty", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="0002", MODE="0660", GROUP="dialout", TAG+="uaccess"
-        SUBSYSTEM=="tty", ATTRS{idVendor}=="303a", ENV{ID_MM_DEVICE_IGNORE}="1"
+        SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ENV{ID_MM_DEVICE_IGNORE}="1"
         SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ENV{ID_MM_DEVICE_IGNORE}="1"
+        SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ENV{ID_MM_DEVICE_IGNORE}="1"
+        SUBSYSTEM=="tty", ATTRS{idVendor}=="303a", ENV{ID_MM_DEVICE_IGNORE}="1"
       '';
     })
   ];
