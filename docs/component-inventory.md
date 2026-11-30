@@ -1,6 +1,6 @@
 # Component inventory
 
-Captured against `origin/main` @ `a625e3e` (2026-11-30). This doc is not
+Captured against `origin/main` @ `3bf684a` (2026-11-30). This doc is not
 imported by the flake and does not affect the build; it is a living inventory
 that must be re-verified against `main` whenever the flake changes.
 
@@ -13,19 +13,19 @@ declared refs from `flake.nix`; they match each lock node's `original.ref`
 
 | Input | Source URL | Locked rev | Follows |
 | --- | --- | --- | --- |
-| nixpkgs | `github:nixos/nixpkgs/nixos-unstable` | `2786a2a72088` | — |
-| nix-darwin | `github:LnL7/nix-darwin` | `663d8b962a11` | nixpkgs |
-| home-manager | `github:nix-community/home-manager` | `6a13737c0ed2` | nixpkgs |
+| nixpkgs | `github:nixos/nixpkgs/nixos-unstable` | `6e1caf37ba85` | — |
+| nix-darwin | `github:LnL7/nix-darwin` | `594c680c429b` | nixpkgs |
+| home-manager | `github:nix-community/home-manager` | `5f5abf5eb8de` | nixpkgs |
 | disko | `github:nix-community/disko` | `44761d4f745b` | nixpkgs |
 | flake-parts | `github:hercules-ci/flake-parts` | `ea2630b74709` | — |
-| nixos-hardware | `github:NixOS/nixos-hardware` | `97a30ee0974b` | nixpkgs |
+| nixos-hardware | `github:NixOS/nixos-hardware` | `ea392e959341` | nixpkgs |
 | nixos-unified | `github:srid/nixos-unified` | `94773b76bb1f` | — |
 | stasis | `github:saltnpepper97/stasis/v1.7.0` | `6bdcd3423ebf` | nixpkgs, flake-parts |
-| nix-index-database | `github:nix-community/nix-index-database` | `905f3e6f1e78` | nixpkgs |
+| nix-index-database | `github:nix-community/nix-index-database` | `c0407c1190fd` | nixpkgs |
 | nixvim | `github:nix-community/nixvim` | `b67578f451bd` | nixpkgs, flake-parts |
-| luciole | `github:noctalia-dev/luciole` | `9b3579c19369` | nixpkgs |
+| luciole | `github:noctalia-dev/luciole` | `8768eb1d85f7` | nixpkgs |
 | noctalia | `github:noctalia-dev/noctalia-shell/v5.6.0` | `a5444b9a2c2b` | nixpkgs |
-| nix-cachyos-kernel | `github:xddxdd/nix-cachyos-kernel/release` | `7c2981ca3565` | flake-parts (not nixpkgs: upstream forbids it) |
+| nix-cachyos-kernel | `github:xddxdd/nix-cachyos-kernel/release` | `1c58b5ecf393` | flake-parts (not nixpkgs: upstream forbids it) |
 
 Inputs that follow `nixpkgs`: `nix-darwin`, `home-manager`, `disko`,
 `nixos-hardware`, `stasis`, `nix-index-database`, `nixvim`, `noctalia`, `luciole`.
