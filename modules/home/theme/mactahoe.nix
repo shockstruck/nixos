@@ -114,7 +114,7 @@ let
   # `MacTahoe-Dark` (only its compiled colors change).
   f = config.theme.mactahoe.dark;
   mactahoe = pkgs.callPackage ../../../packages/mactahoe-gtk-theme.nix {
-    tint = {
+    mactahoePalette = {
       accent = f.mPrimary;
       onAccent = f.mOnPrimary;
       base = f.mSurface;
