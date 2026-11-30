@@ -53,7 +53,7 @@ files by path, and supplies its own `graphics.nix` (no ROCm OpenCL/Ollama;
 | Host | Config | Hostname | Host platform | State version | Local imports |
 | --- | --- | --- | --- | --- | --- |
 | desktop | `configurations/nixos/desktop/default.nix` | `desktop` | `x86_64-linux` | `24.11` | `./boot.nix`, `./hardware.nix`, `./graphics.nix`, `./power.nix`, `./storage.nix` |
-| laptop | `configurations/nixos/laptop/default.nix` | `laptop` | `x86_64-linux` | `24.11` | `./boot.nix`, `./hardware.nix`, `./graphics.nix`, `./power.nix`, `./storage.nix`, `./echo-flashing.nix` |
+| laptop | `configurations/nixos/laptop/default.nix` | `laptop` | `x86_64-linux` | `24.11` | `./boot.nix`, `./hardware.nix`, `./graphics.nix`, `./power.nix`, `./storage.nix`, `./echo-flashing.nix`, `./esp-flashing.nix` |
 | console | `configurations/nixos/console/default.nix` | `console` | `x86_64-linux` | `26.05` | `../../../modules/nixos/console/project-alpha-runner.nix`, `../../../modules/nixos/console/project-alpha-egress.nix`, `../desktop/boot.nix`, `../desktop/hardware.nix`, `../desktop/power.nix`, `../desktop/storage.nix`, `./graphics.nix` |
 
 `configurations/nixos/console/default.nix` (console only): `nix.settings.extra-substituters`
@@ -138,6 +138,20 @@ not verified here.
 `writeTextFile` installing `/lib/udev/rules.d/51-echo-flashing.rules` (firebreak's
 eight README rules, `MODE="0660"`, `GROUP="plugdev"`, `TAG+="uaccess"`, plus
 `ID_MM_DEVICE_IGNORE` for tty `0e8d:0003` and `1949:2007`). Not
+`services.udev.extraRules`, whose `99-local.rules` sorts after the uaccess step.
+
+`configurations/nixos/laptop/esp-flashing.nix` (laptop only): `environment.systemPackages
+= [ esphome esptool espflash arduino-cli picocom ]`; `boot.kernelModules = [ "usbserial"
+"cp210x" "ch341" "ftdi_sio" "cdc_acm" ]` for the USB-serial bridges; `users.groups.dialout`
+plus `dialout` in `extraGroups` for each `config.myusers` user; and `services.udev.packages`
+with one `writeTextFile` installing `/lib/udev/rules.d/51-esp-flashing.rules`. The rule file
+matches vendor-wide for the ESP/Arduino bridge vendors `10c4` (CP210x), `1a86` (WCH
+CH340/CH9102/CH343/CH341A), `0403` (FTDI) and `303a` (Espressif native USB): one
+`SUBSYSTEM=="usb"` node rule and one `SUBSYSTEM=="tty"` rule per vendor (`MODE="0660"`,
+`GROUP="dialout"`, `TAG+="uaccess"`), with `ID_MM_DEVICE_IGNORE="1"` on the tty rule so
+ModemManager leaves the serial port alone mid-flash. Vendor-wide rather than a fixed PID list
+so bootloader re-enumeration and other parts of the same bridges are covered. Like
+`echo-flashing.nix`, it is a udev package rather than
 `services.udev.extraRules`, whose `99-local.rules` sorts after the uaccess step.
 
 `configurations/home/kevin.nix` defines the shared home configuration (`me =
