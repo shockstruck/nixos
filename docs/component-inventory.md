@@ -145,11 +145,13 @@ eight README rules, `MODE="0660"`, `GROUP="plugdev"`, `TAG+="uaccess"`, plus
 "cp210x" "ch341" "ftdi_sio" "cdc_acm" ]` for the USB-serial bridges; `users.groups.dialout`
 plus `dialout` in `extraGroups` for each `config.myusers` user; and `services.udev.packages`
 with one `writeTextFile` installing `/lib/udev/rules.d/51-esp-flashing.rules`. The rule file
-covers `10c4:ea60` (CP210x), `1a86:7523`/`1a86:55d4` (CH340/CH9102), `0403:6001` (FTDI) and
-`303a:1001`/`303a:0002` (Espressif native USB), each with a `SUBSYSTEM=="usb"` node rule and
-a `SUBSYSTEM=="tty"` rule (`MODE="0660"`, `GROUP="dialout"`, `TAG+="uaccess"`), plus
-`ID_MM_DEVICE_IGNORE` tty rules for vendors `10c4`, `1a86`, `0403` and `303a` so ModemManager
-leaves the serial port alone mid-flash. Like `echo-flashing.nix`, it is a udev package rather than
+matches vendor-wide for the ESP/Arduino bridge vendors `10c4` (CP210x), `1a86` (WCH
+CH340/CH9102/CH343/CH341A), `0403` (FTDI) and `303a` (Espressif native USB): one
+`SUBSYSTEM=="usb"` node rule and one `SUBSYSTEM=="tty"` rule per vendor (`MODE="0660"`,
+`GROUP="dialout"`, `TAG+="uaccess"`), with `ID_MM_DEVICE_IGNORE="1"` on the tty rule so
+ModemManager leaves the serial port alone mid-flash. Vendor-wide rather than a fixed PID list
+so bootloader re-enumeration and other parts of the same bridges are covered. Like
+`echo-flashing.nix`, it is a udev package rather than
 `services.udev.extraRules`, whose `99-local.rules` sorts after the uaccess step.
 
 `configurations/home/kevin.nix` defines the shared home configuration (`me =

@@ -27,31 +27,26 @@
 
   # Shipped as a udev package, not services.udev.extraRules: extraRules is
   # 99-local.rules, which sorts after systemd's 73-seat-late.rules uaccess step,
-  # so TAG+="uaccess" would never take effect. Each bridge gets a usb-node rule
-  # and a tty rule; a tty rule for every bridge vendor (10c4 CP210x, 1a86 WCH,
-  # 0403 FTDI, 303a Espressif native USB) also keeps ModemManager, which
-  # NetworkManager enables by default, off the serial port mid-flash.
+  # so TAG+="uaccess" would never take effect. Matching is vendor-wide for the
+  # ESP/Arduino bridge vendors — 10c4 (CP210x), 1a86 (WCH CH340/CH9102/CH343/
+  # CH341A), 0403 (FTDI) and 303a (Espressif native USB) — rather than a fixed
+  # PID list, so bootloader re-enumeration and other parts of the same bridges
+  # are covered: one usb-node rule and one tty rule per vendor, and the tty
+  # rule also keeps ModemManager, which NetworkManager enables by default, off
+  # the serial port mid-flash.
   services.udev.packages = [
     (pkgs.writeTextFile {
       name = "esp-flashing-udev-rules";
       destination = "/lib/udev/rules.d/51-esp-flashing.rules";
       text = ''
-        SUBSYSTEM=="usb", ATTR{idVendor}=="10c4", ATTR{idProduct}=="ea60", MODE="0660", GROUP="dialout", TAG+="uaccess"
-        SUBSYSTEM=="usb", ATTR{idVendor}=="1a86", ATTR{idProduct}=="7523", MODE="0660", GROUP="dialout", TAG+="uaccess"
-        SUBSYSTEM=="usb", ATTR{idVendor}=="1a86", ATTR{idProduct}=="55d4", MODE="0660", GROUP="dialout", TAG+="uaccess"
-        SUBSYSTEM=="usb", ATTR{idVendor}=="0403", ATTR{idProduct}=="6001", MODE="0660", GROUP="dialout", TAG+="uaccess"
-        SUBSYSTEM=="usb", ATTR{idVendor}=="303a", ATTR{idProduct}=="1001", MODE="0660", GROUP="dialout", TAG+="uaccess"
-        SUBSYSTEM=="usb", ATTR{idVendor}=="303a", ATTR{idProduct}=="0002", MODE="0660", GROUP="dialout", TAG+="uaccess"
-        SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", MODE="0660", GROUP="dialout", TAG+="uaccess"
-        SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", MODE="0660", GROUP="dialout", TAG+="uaccess"
-        SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d4", MODE="0660", GROUP="dialout", TAG+="uaccess"
-        SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6001", MODE="0660", GROUP="dialout", TAG+="uaccess"
-        SUBSYSTEM=="tty", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="1001", MODE="0660", GROUP="dialout", TAG+="uaccess"
-        SUBSYSTEM=="tty", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="0002", MODE="0660", GROUP="dialout", TAG+="uaccess"
-        SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ENV{ID_MM_DEVICE_IGNORE}="1"
-        SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ENV{ID_MM_DEVICE_IGNORE}="1"
-        SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ENV{ID_MM_DEVICE_IGNORE}="1"
-        SUBSYSTEM=="tty", ATTRS{idVendor}=="303a", ENV{ID_MM_DEVICE_IGNORE}="1"
+        SUBSYSTEM=="usb", ATTR{idVendor}=="303a", MODE="0660", GROUP="dialout", TAG+="uaccess"
+        SUBSYSTEM=="usb", ATTR{idVendor}=="1a86", MODE="0660", GROUP="dialout", TAG+="uaccess"
+        SUBSYSTEM=="usb", ATTR{idVendor}=="10c4", MODE="0660", GROUP="dialout", TAG+="uaccess"
+        SUBSYSTEM=="usb", ATTR{idVendor}=="0403", MODE="0660", GROUP="dialout", TAG+="uaccess"
+        SUBSYSTEM=="tty", ATTRS{idVendor}=="303a", MODE="0660", GROUP="dialout", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"
+        SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", MODE="0660", GROUP="dialout", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"
+        SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", MODE="0660", GROUP="dialout", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"
+        SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", MODE="0660", GROUP="dialout", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"
       '';
     })
   ];
