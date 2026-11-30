@@ -23,7 +23,7 @@
 
 stdenvNoCC.mkDerivation {
   pname = "mactahoe-gtk-theme";
-  version = "2026-08-08";
+  version = "2026-09-10";
 
   src = fetchFromGitHub {
     owner = "vinceliuice";
