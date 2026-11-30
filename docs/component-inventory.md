@@ -1,6 +1,6 @@
 # Component inventory
 
-Captured against `origin/main` @ `a625e3e` (2026-11-30). This doc is not
+Captured against `origin/main` @ `3bf684a` (2026-11-30). This doc is not
 imported by the flake and does not affect the build; it is a living inventory
 that must be re-verified against `main` whenever the flake changes.
 
@@ -53,7 +53,7 @@ files by path, and supplies its own `graphics.nix` (no ROCm OpenCL/Ollama;
 | Host | Config | Hostname | Host platform | State version | Local imports |
 | --- | --- | --- | --- | --- | --- |
 | desktop | `configurations/nixos/desktop/default.nix` | `desktop` | `x86_64-linux` | `24.11` | `./boot.nix`, `./hardware.nix`, `./graphics.nix`, `./power.nix`, `./storage.nix` |
-| laptop | `configurations/nixos/laptop/default.nix` | `laptop` | `x86_64-linux` | `24.11` | `./boot.nix`, `./hardware.nix`, `./graphics.nix`, `./power.nix`, `./storage.nix`, `./echo-flashing.nix` |
+| laptop | `configurations/nixos/laptop/default.nix` | `laptop` | `x86_64-linux` | `24.11` | `./boot.nix`, `./hardware.nix`, `./graphics.nix`, `./power.nix`, `./storage.nix`, `./echo-flashing.nix`, `./esp-flashing.nix` |
 | console | `configurations/nixos/console/default.nix` | `console` | `x86_64-linux` | `26.05` | `../../../modules/nixos/console/project-alpha-runner.nix`, `../../../modules/nixos/console/project-alpha-egress.nix`, `../desktop/boot.nix`, `../desktop/hardware.nix`, `../desktop/power.nix`, `../desktop/storage.nix`, `./graphics.nix` |
 
 `configurations/nixos/console/default.nix` (console only): `nix.settings.extra-substituters`
@@ -138,6 +138,18 @@ not verified here.
 `writeTextFile` installing `/lib/udev/rules.d/51-echo-flashing.rules` (firebreak's
 eight README rules, `MODE="0660"`, `GROUP="plugdev"`, `TAG+="uaccess"`, plus
 `ID_MM_DEVICE_IGNORE` for tty `0e8d:0003` and `1949:2007`). Not
+`services.udev.extraRules`, whose `99-local.rules` sorts after the uaccess step.
+
+`configurations/nixos/laptop/esp-flashing.nix` (laptop only): `environment.systemPackages
+= [ esphome esptool espflash arduino-cli picocom ]`; `boot.kernelModules = [ "usbserial"
+"cp210x" "ch341" "ftdi_sio" "cdc_acm" ]` for the USB-serial bridges; `users.groups.dialout`
+plus `dialout` in `extraGroups` for each `config.myusers` user; and `services.udev.packages`
+with one `writeTextFile` installing `/lib/udev/rules.d/51-esp-flashing.rules`. The rule file
+covers `10c4:ea60` (CP210x), `1a86:7523`/`1a86:55d4` (CH340/CH9102), `0403:6001` (FTDI) and
+`303a:1001`/`303a:0002` (Espressif native USB), each with a `SUBSYSTEM=="usb"` node rule and
+a `SUBSYSTEM=="tty"` rule (`MODE="0660"`, `GROUP="dialout"`, `TAG+="uaccess"`), plus
+`ID_MM_DEVICE_IGNORE` tty rules for vendors `303a` and `1a86` so ModemManager leaves the
+serial port alone mid-flash. Like `echo-flashing.nix`, it is a udev package rather than
 `services.udev.extraRules`, whose `99-local.rules` sorts after the uaccess step.
 
 `configurations/home/kevin.nix` defines the shared home configuration (`me =
