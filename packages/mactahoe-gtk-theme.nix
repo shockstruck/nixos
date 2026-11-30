@@ -25,7 +25,7 @@
   }
 }:
 
-stdenvNoCC.mkDerivation {
+stdenvNoCC.mkDerivation rec {
   pname = "mactahoe-gtk-theme";
   version = "2026-09-10";
 
