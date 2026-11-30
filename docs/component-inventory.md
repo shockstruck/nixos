@@ -1,6 +1,6 @@
 # Component inventory
 
-Captured against `origin/main` @ `9501dedd4145` (2026-11-29). This doc is not
+Captured against `origin/main` @ `a625e3e` (2026-11-30). This doc is not
 imported by the flake and does not affect the build; it is a living inventory
 that must be re-verified against `main` whenever the flake changes.
 
@@ -89,7 +89,9 @@ nixpkgs ships a newer linux-firmware tag.
 `configurations/nixos/laptop/hardware.nix` (laptop only): the ThinkPad
 `nixos-hardware` modules (`lenovo-thinkpad`, `common-cpu-intel`,
 `common-pc-ssd`), `boot.kernelModules = [ "kvm-intel" ]`, `services.fprintd.enable`
-with a sufficient `security.pam.services.sudo.fprintAuth`, and two systemd
+with `services.fprintd.enablePam = false` and sufficient
+`security.pam.services.{sudo,polkit-1}.fprintAuth` (fingerprint only for
+person-present prompts; absent from `login`/greetd), and two systemd
 oneshots over the `tpacpi::kbd_backlight` LED. `keyboard-backlight-default`
 (`wantedBy multi-user.target`, after
 `systemd-backlight@leds:tpacpi::kbd_backlight.service`, with a
@@ -207,7 +209,7 @@ resolve to their `default.nix`.
 | `nextcloud.nix` | Nextcloud desktop client (`services.nextcloud-client`, autostarted in background) + `home.packages` for its desktop entry and D-Bus integration files |
 | `nix-index.nix` | nix-index database setup |
 | `nix.nix` | Nix client settings |
-| `noctalia.nix` | Noctalia V5 shell (`programs.noctalia`, systemd user service); active palette MacTahoe (`theme.custom_palette = "mactahoe"`), `eldritch` exported as a selectable custom palette; `package` is the pinned flake's default build |
+| `noctalia.nix` | Noctalia V5 shell (`programs.noctalia`, systemd user service); active palette MacTahoe (`theme.custom_palette = "mactahoe"`), `eldritch` exported as a selectable custom palette; `package` is the pinned flake's default build; `lockscreen.fingerprint = true` pins the v5.6.0 default so the lock screen reads fprintd over D-Bus (inert on hosts without fprintd) |
 | `packages.nix` | `home.packages` list + `programs.*` (see below) |
 | `shell.nix` | Shell config (zsh, p10k, eza aliases); `home.packages = [ ripgrep ]` + `programs.{eza,fzf,bat}.enable` |
 | `ssh.nix` | `programs.ssh` github.com host config (SHOA-1092) |
