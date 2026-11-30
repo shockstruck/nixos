@@ -178,20 +178,30 @@ CLI.
 
 ## Biometric fingerprint auth & Bitwarden unlock
 
-The `laptop` host enables fingerprint authentication with fprintd
-(`configurations/nixos/laptop/hardware.nix:12`). The fingerprint is a
-**sufficient** PAM factor for login (greetd), polkit prompts, **and sudo**
-(`hardware.nix:16`, founder-directed), with the password fallback preserved —
-there is no lockout, and the password always remains a working alternative. Because
-fingerprint is a *sufficient* (not required) factor, sudo falls back to the
-password whenever no finger is enrolled yet or a swipe fails, so you are never
-locked out. Enroll a finger (below) before relying on fingerprint for sudo.
+The `laptop` host enables fprintd (`services.fprintd.enable`) in
+`configurations/nixos/laptop/hardware.nix`. PAM fingerprint is scoped
+deliberately: only `sudo` and `polkit-1` set `fprintAuth = true`, and
+`services.fprintd.enablePam = false` keeps `pam_fprintd` out of every other PAM
+service. `polkit-1` is what Bitwarden's system-authentication unlock
+authenticates through; `sudo` covers a person-present privileged prompt.
+Fingerprint is a **sufficient** factor each time, so the password always remains
+a working alternative: a missing enrollment or a failed swipe never locks you
+out.
 
-### Enrollment (run on the laptop)
+Noctalia's lock screen does not use PAM for fingerprint. It talks to fprintd
+directly over D-Bus, and `modules/home/noctalia.nix` pins
+`lockscreen.fingerprint = true` (already the v5.6.0 default). That module is
+shared, so the setting also reaches `desktop`, where it is inert because fprintd
+is not enabled. The Noctalia greeter stays password-only on purpose:
+`pam_fprintd` in `login`/greetd blocks password entry, so it is deliberately
+absent there.
+
+### Enrollment (run as your user on the laptop)
 
 The NixOS fprintd module installs `pkgs.fprintd`, so `fprintd-enroll`,
 `fprintd-verify`, `fprintd-list`, and `fprintd-delete` are available on the
-host:
+host. Enrollment is per-user state under `/var/lib/fprint` and is not
+declarative, so it has to be repeated by hand after a reinstall.
 
 ```sh
 # Enroll the default finger; keep swiping when prompted until it completes.
@@ -204,10 +214,10 @@ fprintd-enroll -f right-index-finger
 fprintd-verify
 
 # List enrolled fingers for your user.
-fprintd-list $USER
+fprintd-list kevin
 
 # Remove all enrolled fingers for your user.
-fprintd-delete $USER
+fprintd-delete kevin
 ```
 
 ### Bitwarden fingerprint unlock
@@ -232,9 +242,11 @@ Bitwarden Desktop is the native nixpkgs `bitwarden-desktop` package
 
 ### Confirm on the host
 
-- The laptop must physically have a `libfprint`-supported fingerprint reader.
-- Whether the Noctalia greeter surfaces the fingerprint prompt at the login
-  screen is confirmed on-device; password login always works regardless.
+- `lsusb` should show a Synaptics `06cb:` fingerprint reader.
+- `fprintd-list kevin` should show the finger you enrolled.
+- If `lsusb` instead shows a Goodix `27c6:` reader, the approved unfree Goodix
+  TOD driver is a follow-up, not part of this change; the password path still
+  works.
 
 ## Console host
 

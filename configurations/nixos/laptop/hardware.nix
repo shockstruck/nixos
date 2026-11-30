@@ -11,14 +11,17 @@
 
   services.fprintd.enable = true;
 
-  # Fingerprint auth (founder-directed, SHOA-1075). With services.fprintd.enable,
-  # NixOS makes fprint a *sufficient* PAM factor for the greetd/Noctalia login
-  # (GDM was retired in SHOA-1040) and polkit, so a swipe unlocks but the password
-  # prompt still works as fallback — no lockout. The founder also asked for
-  # fingerprint at sudo, so enable it here; it stays a sufficient factor, so sudo
-  # falls back to the password when no finger is enrolled or the swipe fails.
+  # Fingerprint auth is limited to prompts that need a person present: sudo and
+  # the polkit-1 service Bitwarden's system-authentication unlock goes through.
+  # `enablePam = false` keeps pam_fprintd out of every other PAM service; in
+  # particular it stays out of `login`/greetd, where it blocks password entry.
+  # Noctalia's lock screen does not use PAM for fingerprint: it talks to fprintd
+  # directly over D-Bus. Each enabled service keeps the password as a fallback,
+  # so a missing enrollment or a failed swipe never locks the user out.
   # Enroll with `fprintd-enroll` (see README) before relying on it.
+  services.fprintd.enablePam = false;
   security.pam.services.sudo.fprintAuth = true;
+  security.pam.services.polkit-1.fprintAuth = true;
 
   systemd.services.keyboard-backlight-default = {
     description = "Enable the ThinkPad keyboard backlight after boot";

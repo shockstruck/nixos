@@ -157,6 +157,10 @@ in
         lockscreen = {
           enabled = true;
           lock_before_suspend = true;
+          # v5.6.0 defaults this on; pinned so the lock screen keeps reading
+          # fprintd over D-Bus. Inert on hosts without fprintd (desktop); this
+          # shared module reaches desktop and laptop.
+          fingerprint = true;
         };
 
         # Weather + measurement units (SHOA-1073). Noctalia's ONLY unit key is
