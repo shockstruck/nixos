@@ -31,9 +31,11 @@
   # via the built-in nixpkgs module, which provides built-in XWayland (no
   # out-of-process xwayland-satellite is required, unlike the previous compositor). The Home
   # Manager side is authored in modules/home/hyprland.nix. No per-locker PAM
-  # entry is needed: Noctalia's lock screen authenticates via the standard
-  # `login` PAM service (SHOA-1026/1040), so the removed legacy locker PAM entry has
-  # no replacement.
+  # entry is needed: Noctalia's lock screen takes the password path through the
+  # standard `login` PAM service and reads fingerprint over its own fprintd
+  # D-Bus integration instead, so the removed legacy locker PAM entry has no
+  # replacement. `login` deliberately carries no `pam_fprintd`, which would
+  # otherwise block password entry there (see configurations/nixos/laptop/hardware.nix).
   programs.hyprland = {
     enable = true;
     xwayland.enable = true;
