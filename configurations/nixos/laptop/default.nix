@@ -14,6 +14,7 @@ in
     ./graphics.nix
     ./power.nix
     ./echo-flashing.nix
+    ./esp-flashing.nix
     ./storage.nix
   ];
 
