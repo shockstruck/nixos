@@ -578,7 +578,22 @@ jobs:
           : > "$pushed"
 
           for path in "${outputs[@]}"; do
-            attic push "$ATTIC_CACHE_NAME" "$path"
+            # attic push skips paths the remote cache already holds, so retrying
+            # after a transient disconnect resumes the upload instead of repeating it.
+            attempt=1
+            until attic push "$ATTIC_CACHE_NAME" "$path"; do
+              if [ "$attempt" -ge 3 ]; then
+                echo "::error::attic push failed for $path after $attempt attempts."
+                exit 1
+              fi
+              echo "::warning::attic push failed for $path on attempt $attempt; retrying."
+              if [ "$attempt" -eq 1 ]; then
+                sleep 30
+              else
+                sleep 120
+              fi
+              attempt=$((attempt + 1))
+            done
             nix path-info --store "$ATTIC_SUBSTITUTER_URL" \
               --option netrc-file "$RUNNER_TEMP/attic-netrc" \
               "$path" > /dev/null
