@@ -923,8 +923,17 @@ def test_branch_policy_feature_integration_branches() -> None:
         merge(listed, f"gh pr merge --squash --auto --match-head-commit {head}", 2, "automatic merge")
         merge(listed, "gh pr merge --squash", 2, "--match-head-commit")
         merge("main", squash, 2, "into stable are prohibited")
+        # Shell redirections are shell syntax, not a second PR target: each of
+        # these is the same allowed merge with only the redirect spelling
+        # changed. A wrong number with a redirect is still refused.
+        merge(listed, f"gh pr merge 7 --squash --match-head-commit {head} 2>&1 | tail -5", 0)
+        merge(listed, f"gh pr merge 7 --squash --match-head-commit {head} >/dev/null", 0)
+        merge(listed, f"gh pr merge 7 --squash --match-head-commit {head} 2>/dev/null", 0)
+        merge(listed, f"gh pr merge 8 --squash --match-head-commit {head} 2>&1", 2, "guessed")
 
         git_hook(f"git push -u origin feature/topic", 0)
+        git_hook("git push -u origin feature/topic 2>&1", 0)
+        git_hook(f"git push origin feature/topic:refs/heads/{listed} 2>&1", 2, "direct pushes to integration")
         git_hook(f"git push origin HEAD:refs/heads/{listed}", 2, "direct pushes to integration")
         git_hook(f"git push origin {listed}", 2, "direct pushes to integration")
         git_hook(f"git push origin feature/topic:{listed}", 2, "direct pushes to integration")
@@ -2834,10 +2843,17 @@ def test_tokenizer_bypass_forms() -> None:
         "cat <<E | bash\necho hi\nE",
         "git --attr-source HEAD status",
         "git -c alias.st='status -s' st",
-        "git -c alias.inert='!echo hi' inert",
         "x=$(echo a; echo b) bash <<'E'\necho hi\nE",
     ):
         run_hook("pre-bash.sh", bash(command), 0, silent=True)
+    # An inert `!` alias still runs its body through the shell. The branch
+    # policy fails closed on any alias binding it cannot inspect, so it refuses
+    # this form; the plain rule allows it. Keep both behaviours pinned.
+    alias_command = "git -c alias.inert='!echo hi' inert"
+    if branch_policy:
+        run_hook("pre-bash.sh", bash(alias_command), 2, alias_refusal)
+    else:
+        run_hook("pre-bash.sh", bash(alias_command), 0, silent=True)
 
 
 def test_kubectl_path_branches() -> None:
@@ -3254,10 +3270,35 @@ def test_shell_command_runtime_parser() -> None:
     assert shell_command.reads_stdin_as_script("python3", []) is False
     TESTS += 1
 
+    import git_command
+
+    Word = shell_command.Word
+    # A shell redirection inside a clause is not an argument to the command.
+    # `2>&1` reaches the clause as `2>` and `>/dev/null` as one token; a bare
+    # `>` takes the following token as its target. A quoted `">"` is a real
+    # argument and stays.
+    assert git_command.parse(["pr", "merge", "12", Word("2>")], "", set())[2] == ["pr", "merge", "12"]
+    assert git_command.parse(["pr", "merge", "12", Word(">/dev/null")], "", set())[2] == ["pr", "merge", "12"]
+    assert git_command.parse(["pr", "merge", "12", Word("2>/dev/null")], "", set())[2] == ["pr", "merge", "12"]
+    assert git_command.parse(["pr", "merge", "12", Word(">"), "/dev/null"], "", set())[2] == ["pr", "merge", "12"]
+    assert git_command.parse(["pr", "merge", "12", Word(">", True)], "", set())[2] == ["pr", "merge", "12", ">"]
+    # The same rule through the real tokenizer/walk path the hooks use.
+    parsed: list[list[str]] = []
+
+    def capture(executable: str, arguments: list[str]) -> None:
+        if executable == "gh":
+            parsed.append(git_command.parse(arguments, "", {"--subject", "--body-file", "--match-head-commit"})[2])
+
+    shell_command.walk('gh pr merge 12 --subject ">" --body-file /tmp/b 2>&1 | tail -5', capture)
+    assert parsed == [["pr", "merge", "12"]], parsed
+    TESTS += 1
+
 
 # --------------------------------------------------------------------------
 # Repository-specific cases — add yours below and register them in main()
 # --------------------------------------------------------------------------
+
+
 
 def test_block_nix_realise() -> None:
     """AGENTS.md's "cheap validation only" rule, enforced rather than stated."""
@@ -3355,9 +3396,9 @@ def main() -> int:
     test_registered_hook_command()
     test_hook_registration_accepts_adopter_hooks_and_keeps_template_ones()
 
-    test_activation_is_denied_by_permission_too()
-    test_block_nix_realise()
 
+    test_block_nix_realise()
+    test_activation_is_denied_by_permission_too()
     for note in SKIPPED:
         print(f"SKIP  {note}")
     print(f"PASS  {TESTS} hook cases")

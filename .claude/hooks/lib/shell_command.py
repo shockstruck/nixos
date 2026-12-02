@@ -255,6 +255,7 @@ def normalize_newlines(command: str) -> str:
 
 
 REDIRECT_OPERATOR = re.compile(r"(?:[0-9]+|&)?(?:>>|>\||>&|<>|>|<)")
+REDIRECT_WORD = re.compile(r"(?:[0-9]+|&)?(?:>>|>\||>&|<>|<<<|<<|>|<)")
 REDIRECT_DUP_TARGET = re.compile(r"[0-9]+-?|-")
 
 
@@ -334,6 +335,38 @@ def strip_leading_redirects(command: str) -> str:
         output.append(char)
         index += 1
     return "".join(output)
+
+
+def strip_redirections(arguments: list[str]) -> list[str]:
+    """Drop shell redirection words from a command's argument list.
+
+    `walk` passes a clause's tokens through with redirections intact, so
+    `gh pr merge 12 2>&1` arrives with `2>` among the arguments and a later
+    argument parser reads it as a second operand. The shell removes these
+    before the command runs; they are not arguments.
+
+    A word whose text was quoted or escaped is a real argument: `--subject ">"`
+    keeps its `>`. An unquoted operator with no attached target (`>` then
+    `/tmp/out`) takes the next token as the file the shell would open, so both
+    are dropped. `>>`, `>|`, `>&`, `<>`, `<<<`, `<<`, `>` and `<` are matched,
+    with an optional fd number or `&` prefix.
+    """
+    kept: list[str] = []
+    index = 0
+    while index < len(arguments):
+        token = arguments[index]
+        index += 1
+        if getattr(token, "literal", False):
+            kept.append(token)
+            continue
+        match = REDIRECT_WORD.match(token)
+        if not match:
+            kept.append(token)
+            continue
+        if match.end() == len(token) and index < len(arguments):
+            # The operator has no target attached: the next token is its target.
+            index += 1
+    return kept
 
 
 def mask_literals(command: str) -> str:
