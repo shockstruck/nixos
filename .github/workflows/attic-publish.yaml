@@ -12,10 +12,13 @@
 #           Attic credentials. One matrix leg per host builds that host's
 #           system toplevel, the generic activator and a disposable smoke
 #           path, exports just the manifest paths and their closures to a
-#           zstd file:// cache, and transfers the export plus a run-bound
-#           manifest as an artifact.
-#   publish Dedicated runner, no build slots and no remote builders. Imports
-#           that exact same-run artifact, and only then authenticates and
+#           zstd file:// cache, then packs the export and a run-bound
+#           manifest into one age-encrypted tarball for transfer. The
+#           artifact holds only ciphertext; plaintext never leaves the
+#           hosted runner.
+#   publish Dedicated runner, no build slots and no remote builders. Fetches
+#           its own age binary from cache.nixos.org, decrypts that exact
+#           same-run artifact, imports it, and only then authenticates and
 #           uploads. It never evaluates a repository installable.
 #
 # `attic push` uploads each path's closure by default, so pushing the
@@ -52,6 +55,24 @@ jobs:
     env:
       HOST: ${{ matrix.host }}
     steps:
+      # Fail closed before any build work: nothing may reach the upload step
+      # without a valid transfer recipient. Main publish runs stay red until
+      # the ATTIC_TRANSFER_AGE_RECIPIENT variable is provisioned.
+      - name: Require the age transfer recipient
+        env:
+          ATTIC_TRANSFER_AGE_RECIPIENT: ${{ vars.ATTIC_TRANSFER_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+
+          fail() { echo "::error::$*"; exit 1; }
+
+          [ -n "${ATTIC_TRANSFER_AGE_RECIPIENT:-}" ] \
+            || fail "ATTIC_TRANSFER_AGE_RECIPIENT is not set as a repository or environment variable. Provision the age recipient before publishing."
+          [[ "$ATTIC_TRANSFER_AGE_RECIPIENT" =~ ^age1[0-9a-z]{58}$ ]] \
+            || fail "ATTIC_TRANSFER_AGE_RECIPIENT is not a native age recipient (expected age1 followed by 58 bech32 characters)."
+
+          echo "Transfer recipient is set and has the native age recipient form."
+
       - name: Free disk space
         uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
         with:
@@ -109,7 +130,8 @@ jobs:
           # A derivation unique to this run: the content embeds the revision
           # and run id, so the output cannot already exist in any cache and
           # the upload is a real transfer rather than a no-op. It is plain
-          # text from this repository, cleared for public artifact access.
+          # text from this repository and never leaves the hosted runner in
+          # plaintext; only the age-encrypted tarball is uploaded.
           # shellcheck disable=SC2016 # Nix interpolation is literal here.
           expr='
             let
@@ -209,7 +231,41 @@ jobs:
           ls -l "$artifact/manifest.tsv"
           du -sh "$export_dir"
 
-      - name: Upload the same-run manifest and export
+      - name: Encrypt the transfer artifact with age
+        env:
+          ATTIC_TRANSFER_AGE_RECIPIENT: ${{ vars.ATTIC_TRANSFER_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+
+          fail() { echo "::error::$*"; exit 1; }
+
+          artifact="$RUNNER_TEMP/attic-artifact"
+          export_dir="$artifact/export"
+          [ -d "$export_dir" ] || fail "The export directory is missing before encryption."
+          [ -f "$artifact/manifest.tsv" ] || fail "The run-bound manifest is missing before encryption."
+
+          # Realise age from the locked nixpkgs the same way the Attic client
+          # is obtained, so the publisher can fetch this exact store path.
+          age="$(nix build --no-link --print-out-paths --no-write-lock-file \
+            --inputs-from . 'nixpkgs#age')"
+          [ -x "$age/bin/age" ] || fail "The locked nixpkgs age did not produce bin/age."
+          printf '%s\n' "$age" > "$artifact/age-tool-path"
+
+          # The NARs are already zstd-compressed, so the tarball is not
+          # compressed again. Only the ciphertext may leave the runner.
+          tar -C "$artifact" -cf - export manifest.tsv \
+            | "$age/bin/age" -r "$ATTIC_TRANSFER_AGE_RECIPIENT" \
+                -o "$artifact/attic-transfer.tar.age"
+          [ -s "$artifact/attic-transfer.tar.age" ] || fail "age produced no ciphertext."
+
+          rm -rf "$export_dir" "$artifact/manifest.tsv"
+          [ ! -e "$export_dir" ] && [ ! -e "$artifact/manifest.tsv" ] \
+            || fail "The plaintext export or manifest still exists after encryption."
+
+          echo "Encrypted the transfer artifact and removed the plaintext export and manifest."
+          ls -l "$artifact/attic-transfer.tar.age" "$artifact/age-tool-path"
+
+      - name: Upload the age-encrypted transfer artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: attic-publish-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.host }}
@@ -228,8 +284,9 @@ jobs:
             echo "### Attic build (${HOST})"
             echo ""
             echo "- revision: $GITHUB_SHA"
-            echo "- artifact: attic-publish-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$HOST (1 day)"
+            echo "- artifact: attic-publish-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$HOST (age-encrypted, 1 day)"
             echo "- sandbox: on, no deployment environment or Attic credentials"
+            echo "- transfer: plaintext export packed and age-encrypted before upload"
             echo ""
             if [ -f "$RUNNER_TEMP/attic-rows.tsv" ]; then
               echo "| target | built output path |"
@@ -355,6 +412,43 @@ jobs:
         with:
           name: attic-publish-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.host }}
           path: ${{ env.ARTIFACT_DIR }}
+
+      - name: Decrypt the transfer artifact with the environment key
+        env:
+          ATTIC_TRANSFER_AGE_KEY: ${{ secrets.ATTIC_TRANSFER_AGE_KEY }}
+        run: |
+          set -euo pipefail
+
+          fail() { echo "::error::$*"; exit 1; }
+
+          [ -n "${ATTIC_TRANSFER_AGE_KEY:-}" ] \
+            || fail "ATTIC_TRANSFER_AGE_KEY is not set in the attic-publish environment."
+
+          age_path="$(cat "$ARTIFACT_DIR/age-tool-path" 2>/dev/null || true)"
+          [[ "$age_path" =~ ^/nix/store/[0-9abcdfghijklmnpqrsvwxyz]{32}-age-[A-Za-z0-9+._?=-]+$ ]] \
+            || fail "The artifact's age-tool-path is not a valid age store path."
+
+          # Substitute exactly the build's age path; nothing is evaluated.
+          # max-jobs stays 0 and the standard cache.nixos.org key verifies it.
+          nix copy --from https://cache.nixos.org \
+            --option max-jobs 0 \
+            --option trusted-public-keys "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=" \
+            "$age_path"
+          [ -x "$age_path/bin/age" ] || fail "The substituted age path has no executable bin/age."
+
+          key_file="$RUNNER_TEMP/attic-transfer-age.key"
+          umask 077
+          printf '%s\n' "$ATTIC_TRANSFER_AGE_KEY" > "$key_file"
+          chmod 0600 "$key_file"
+
+          ciphertext="$ARTIFACT_DIR/attic-transfer.tar.age"
+          [ -f "$ciphertext" ] || fail "The build artifact has no attic-transfer.tar.age."
+          "$age_path/bin/age" --decrypt --identity "$key_file" "$ciphertext" \
+            | tar -xf - -C "$ARTIFACT_DIR"
+
+          [ -d "$ARTIFACT_DIR/export" ] || fail "Decryption produced no export/ file cache."
+          [ -f "$ARTIFACT_DIR/manifest.tsv" ] || fail "Decryption produced no manifest.tsv."
+          echo "Decrypted the same-run transfer artifact into place."
 
       - name: Validate the run-bound manifest
         run: |
@@ -614,7 +708,8 @@ jobs:
           set -euo pipefail
           rm -rf "${XDG_CONFIG_HOME:-$HOME/.config}/attic"
           rm -f "$RUNNER_TEMP/attic-netrc"
-          echo "Removed the temporary Attic client configuration, token file and netrc."
+          rm -f "$RUNNER_TEMP/attic-transfer-age.key"
+          echo "Removed the temporary Attic client configuration, token file, netrc and age key."
 
       - name: Report the uploaded outputs
         if: always()
