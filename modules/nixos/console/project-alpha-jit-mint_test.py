@@ -101,8 +101,14 @@ class MintTests(unittest.TestCase):
         for labels in (RECORD["labels"] * 2, [dict(name=mint.LABEL, type="read-only")]):
             self.run_mint([REPO, (201, dict(good, runner=dict(RECORD, labels=labels))), (500, {})],
                           [GET, POST, DELETE], mint.FAILED)
+
         self.run_mint([REPO, (201, dict(good, runner=dict(PROOF, runner_group_id=43))),
                        (200, PROOF), (204, {})], [GET, POST, ("GET", RUNNER), DELETE], mint.FAILED)
+
+    def test_unexpected_post_mint_failure(self):
+        self.run_mint([REPO, (201, dict(runner=RECORD, encoded_jit_config=PAYLOAD)),
+                       RuntimeError("unexpected proof error"), (204, {})],
+                      [GET, POST, ("GET", RUNNER), DELETE], mint.FAILED)
 
     def test_unknown_id_cleanup(self):
         for result in (TimeoutError(), ConnectionError(), (500, {}), (302, {}), (201, {})):

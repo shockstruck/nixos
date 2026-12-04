@@ -1,6 +1,7 @@
 """Serve one credential to the system service manager on demand."""
 
 import os
+import re
 import signal
 import socket
 import stat
@@ -17,9 +18,18 @@ def start_runner():
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=10)
 
 
-def system_manager(peer):
-    pid, uid, _ = struct.unpack("3i", peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
-    return pid == 1 and uid == 0
+def peer_uid(peer):
+    return struct.unpack("3i", peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[1]
+
+
+def system_manager(peer, uid_lookup):
+    if uid_lookup(peer) != 0:
+        return False
+    address = peer.getpeername()
+    if isinstance(address, str):
+        address = os.fsencode(address)
+    # LoadCredential= connects from the unit executor's abstract socket.
+    return re.fullmatch(rb"\0[0-9a-f]+/unit/project-alpha-console-runner\.service/jit", address) is not None
 
 
 def trusted_path(path):
@@ -36,7 +46,7 @@ def trusted_path(path):
 
 
 def provide(path, source, *, start=start_runner, euid=os.geteuid,
-            authorized=system_manager, check_path=trusted_path, timeout=60):
+            uid_lookup=peer_uid, check_path=trusted_path, timeout=60):
     if euid() != 0:
         raise ValueError
     old_mask = os.umask(0o077)
@@ -58,7 +68,7 @@ def provide(path, source, *, start=start_runner, euid=os.geteuid,
             peer, _ = listener.accept()
             with peer:
                 listener.close()
-                if not authorized(peer):
+                if not system_manager(peer, uid_lookup):
                     raise ValueError
                 peer.settimeout(timeout)
                 peer.sendall(payload)

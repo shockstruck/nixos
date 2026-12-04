@@ -153,10 +153,10 @@ def main(argv=None, *, opener=None, get_token=auth_token,
         require([value for key, value in settings.items() if key.casefold() == "agentname"] == [name])
         sys.stdout.write(encoded)
         sys.stdout.flush()
-    except ERRORS:
+    except Exception:
         try:
             cleanup(api, runner_id, name)
-        except ERRORS:
+        except Exception:
             pass
         print(FAILED, file=sys.stderr)
         return 1

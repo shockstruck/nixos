@@ -73,7 +73,8 @@
 #   nix run github:shockstruck/nixos#project-alpha-jit-mint -- --runner-group-id <N> | ssh root@console project-alpha-console-jit-provide
 #
 # The root-only command starts the unit asynchronously and serves one read to
-# PID 1. There is no listener while idle. Use an existing root-owned socket
+# the root systemd executor for this unit and credential. There is no listener
+# while idle. Use an existing root-owned socket
 # directory with no writable or symlinked ancestors (e.g. /run).
 # After either side fails, check this repository's Settings → Actions → Runners
 # before minting again. Compare against the pre-run list and remove any unused
