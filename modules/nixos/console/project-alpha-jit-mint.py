@@ -111,7 +111,7 @@ def verify(record, runner_id, name):
 
 
 def main(argv=None, *, opener=None, get_token=auth_token,
-         hostname=socket.gethostname, exists=os.path.lexists,
+         hostname=socket.gethostname, exists=os.path.lexists, isatty=os.isatty,
          new_name=lambda: "project-alpha-console-" + uuid.uuid4().hex):
     try:
         require(hostname().split(".", 1)[0].casefold() != "console" and not exists(MARKER))
@@ -119,6 +119,7 @@ def main(argv=None, *, opener=None, get_token=auth_token,
         parser.add_argument("--runner-group-id", required=True, type=int)
         group = parser.parse_args(argv).runner_group_id
         require(positive_id(group))
+        require(not isatty(1))
         token = get_token()
         require(token and all(33 <= ord(c) <= 126 for c in token))
         if opener is None:

@@ -70,7 +70,9 @@
 # `GET /repos/project-alpha-rsps/server` returns ID `1207177553`. Pasting a JIT
 # with no checks is not acceptable. From a non-console host, with pipefail:
 #
-#   nix run github:shockstruck/nixos#project-alpha-jit-mint -- --runner-group-id <N> | ssh root@console project-alpha-console-jit-provide
+#   nix run github:shockstruck/nixos#project-alpha-jit-mint -- --runner-group-id <N> | ssh <operator>@console sudo -n /run/current-system/sw/bin/project-alpha-console-jit-provide
+#
+# Never pass `-t` or `-tt` to SSH: a forced pty would echo the JIT.
 #
 # The root-only command starts the unit asynchronously and serves one read to
 # the root systemd executor for this unit and credential. There is no listener
@@ -103,6 +105,13 @@
 
 let
   cfg = config.services.project-alpha-console-runner;
+
+  provider = pkgs.writeShellApplication {
+    name = "project-alpha-console-jit-provide";
+    text = ''
+      exec ${pkgs.python3}/bin/python3 -I -B ${./project-alpha-jit-provide.py} ${lib.escapeShellArg cfg.jitSocket}
+    '';
+  };
 
   fwCfgName = "opt/io.project-alpha-console-runner/jit";
   stateDir = "/var/lib/project-alpha-console-runner";
@@ -313,13 +322,17 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = [
-      (pkgs.writeShellApplication {
-        name = "project-alpha-console-jit-provide";
-        text = ''
-          exec ${pkgs.python3}/bin/python3 -I -B ${./project-alpha-jit-provide.py} ${lib.escapeShellArg cfg.jitSocket}
-        '';
-      })
+    environment.systemPackages = [ provider ];
+    security.sudo.extraRules = [
+      {
+        groups = [ "wheel" ];
+        commands = [
+          {
+            command = "${provider}/bin/project-alpha-console-jit-provide \"\"";
+            options = [ "NOPASSWD" ];
+          }
+        ];
+      }
     ];
     users.groups.kvm = { };
 

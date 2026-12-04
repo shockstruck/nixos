@@ -56,7 +56,8 @@ class MintTests(unittest.TestCase):
         stdout, stderr = io.StringIO(), io.StringIO()
         argv = overrides.pop("argv", ["--runner-group-id", "42"])
         options = dict(opener=Mock(open=open_request), hostname=lambda: "desktop",
-                       exists=lambda _: False, new_name=lambda: NAME, get_token=lambda: "fixture")
+                       exists=lambda _: False, isatty=lambda _: False,
+                       new_name=lambda: NAME, get_token=lambda: "fixture")
         options.update(overrides)
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             code = mint.main(argv, **options)
@@ -83,6 +84,13 @@ class MintTests(unittest.TestCase):
             self.run_mint([], [], mint.PREFLIGHT, get_token=token, **options)
         token.assert_not_called()
         self.assertIsNone(mint.NoRedirect().redirect_request(None, None, 302, "", {}, "https://example.org"))
+
+    def test_terminal_refusal(self):
+        token = Mock()
+        isatty = Mock(return_value=True)
+        self.run_mint([], [], mint.PREFLIGHT, get_token=token, isatty=isatty)
+        token.assert_not_called()
+        isatty.assert_called_once_with(1)
 
     def test_known_id_cleanup(self):
         good = dict(runner=RECORD, encoded_jit_config=PAYLOAD)
