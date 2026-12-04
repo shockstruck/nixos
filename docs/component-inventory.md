@@ -1,10 +1,20 @@
 # Component inventory
 
-Captured against `origin/main` @ `3bf684a` (2026-11-30). This doc is not
+Captured against `origin/main` @ `b22984b` (2026-12-04). This doc is not
 imported by the flake and does not affect the build; it is a living inventory
 that must be re-verified against `main` whenever the flake changes.
 
 ## Flake inputs
+
+### Project Alpha JIT components
+
+| Component | Purpose |
+| --- | --- |
+| `modules/nixos/console/project-alpha-jit-mint.py` | Off-console mint with repository and runner proof, using the operator's GitHub CLI login. |
+| `modules/nixos/console/project-alpha-jit-mint_test.py` | Offline fake-API suite in Validate, including cleanup after an attempted mint. |
+| `modules/nixos/console/project-alpha-jit-provide.py` | Root-only manual `project-alpha-console-jit-provide` command installed only when the runner is enabled; serves one credential to systemd without adding a broker or socket unit. |
+| `modules/nixos/console/project-alpha-jit-provide_test.py` | Unprivileged one-shot socket suite in Validate. |
+| `packages/project-alpha-jit-mint.nix` | Autowired `packages.<system>.project-alpha-jit-mint` flake output for the off-console mint; not installed on any host. |
 
 Every top-level input of `flake.nix`, with its declared source URL and the locked
 rev recorded in `flake.lock` (12-char rev shown). The URL refs below are the
