@@ -22,8 +22,7 @@
 #     never by value on the host command line, and the guest bootstrap feeds it
 #     to `Runner.Listener` once.
 #
-# The broker serving `jitSocket` is not part of this module. It must
-# authenticate its caller and follow these rules, which gate activation:
+# A mint and its provider follow these rules, which gate activation:
 #
 #   1. Token: request it for repository ID `1207177553` with
 #      `administration: write`. The response must show
@@ -69,7 +68,18 @@
 # The one-JIT-per-start option is supported only by a reviewed mint tool that
 # runs broker steps 2-6 off the console; in place of step 1 it checks that
 # `GET /repos/project-alpha-rsps/server` returns ID `1207177553`. Pasting a JIT
-# with no checks is not acceptable.
+# with no checks is not acceptable. From a non-console host, with pipefail:
+#
+#   nix run github:shockstruck/nixos#project-alpha-jit-mint -- --runner-group-id <N> | ssh root@console project-alpha-console-jit-provide
+#
+# The root-only command starts the unit asynchronously and serves one read to
+# PID 1. There is no listener while idle. Use an existing root-owned socket
+# directory with no writable or symlinked ancestors (e.g. /run).
+# After either side fails, check this repository's Settings → Actions → Runners
+# before minting again. Compare against the pre-run list and remove any unused
+# registration from this attempt by its exact random project-alpha-console-…
+# name in the list. A successful mint followed by provider failure can leave
+# such a registration behind; the mint does not print its name.
 #
 # No key is configured here. `shockstruck/nixos` is a public repository, so a
 # broker key never goes into Git, the store, an image, the guest or logs. If a
@@ -77,7 +87,7 @@
 # `/etc/credstore.encrypted/project-alpha-console-runner-app-key`, root-only,
 # loaded only by the broker's own unit with `LoadCredentialEncrypted` and gated
 # by `ConditionPathExists`, as `context-mesh-proxy.nix` does. This module
-# declares no broker unit and no key option.
+# ships only the manual provider when enabled and declares no key option.
 #
 # The guest is a standalone minimal NixOS system evaluated from the pinned
 # nixpkgs, never the workstation configuration, and only its own closure is
@@ -302,6 +312,14 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    environment.systemPackages = [
+      (pkgs.writeShellApplication {
+        name = "project-alpha-console-jit-provide";
+        text = ''
+          exec ${pkgs.python3}/bin/python3 -I -B ${./project-alpha-jit-provide.py} ${lib.escapeShellArg cfg.jitSocket}
+        '';
+      })
+    ];
     users.groups.kvm = { };
 
     users.groups.project-alpha-console-runner = { };
