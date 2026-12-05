@@ -15,6 +15,7 @@ in
     ./power.nix
     ./echo-flashing.nix
     ./esp-flashing.nix
+    ./switch-rcm.nix
     ./storage.nix
   ];
 

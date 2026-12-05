@@ -4,7 +4,7 @@
   # WebUSB tool (webrcm) opens it through libusb, which needs the active seat
   # user to hold an ACL on the usb device node. Shipped as a udev package whose
   # file name sorts before systemd's 73-seat-late.rules, because that is the
-  # only rule file that schedules the uaccess ACL builtin from the tag — a
+  # only rule file that schedules the uaccess ACL builtin from the tag; a
   # TAG+="uaccess" in services.udev.extraRules (99-local.rules) is read after
   # it and never applies the ACL.
   services.udev.packages = [
