@@ -3,6 +3,7 @@
     ./brave.nix
     ./flatpak.nix
     ./hyprland.nix
+    ./switch-rcm.nix
   ];
 
   boot = {
