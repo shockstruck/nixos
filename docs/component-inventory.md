@@ -279,7 +279,7 @@ resolve to their `default.nix`.
 | Module | Purpose |
 | --- | --- |
 | `activate-home.nix` | `nix run` activate-home app when no NixOS configurations are wired |
-| `devshell.nix` | Default dev shell (`just`, `nixd`) |
+| `devshell.nix` | Default dev shell (`just`, `nixd`, `omnix` — provides `om`) loaded by the repo-root `.envrc`'s `use flake` |
 | `neovim.nix` | Packages neovim built from `../home/neovim/nixvim.nix` via nixvim |
 | `template.nix` | `nix flake init` templates |
 | `toplevel.nix` | Imports nixos-unified flake modules (default + autoWire); formatter `nixpkgs-fmt` |
