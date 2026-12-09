@@ -2,9 +2,12 @@
 # Publishes the desktop, laptop and console system closures from `main` to the
 # private Attic binary cache.
 #
-# Every push to `main` builds all three hosts; there is no repository-variable
-# opt-in and no per-revision approval hold. A manual `workflow_dispatch` runs
-# the same thing for the current `main`.
+# Every push to `main` builds all three hosts once the repository variable
+# `ATTIC_TRANSFER_AGE_RECIPIENT` is set: push publishing waits on that
+# recipient variable, and while it is empty a push skips the build and
+# publishes nothing. A manual `workflow_dispatch` runs the same thing for the
+# current `main` and still fails closed without a recipient. There is no
+# per-revision approval hold.
 #
 # Two jobs, one trust boundary each:
 #
@@ -42,8 +45,11 @@ permissions: {}
 jobs:
   build:
     name: Build (sandboxed, no credentials)
-    # Both a push to `main` and a manual dispatch must target `main`.
-    if: github.ref == 'refs/heads/main'
+    # Both a push to `main` and a manual dispatch must target `main`. A push
+    # also waits for the transfer recipient so a push without one is skipped
+    # instead of failing closed on every run; a manual dispatch still runs and
+    # fails closed in the guard step below.
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'push' || vars.ATTIC_TRANSFER_AGE_RECIPIENT != '')
     runs-on: ubuntu-latest
     timeout-minutes: 360
     permissions:
@@ -306,8 +312,10 @@ jobs:
     needs: build
     # The build job already enforces main; this is defence in depth plus the
     # environment's main-only branch policy. `!cancelled()` lets the hosts
-    # that did build publish when another leg failed.
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    # that did build publish when another leg failed. The transfer-recipient
+    # test mirrors the build job's so that a push skipped before building does
+    # not run (and fail) this job on a missing same-run artifact.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name != 'push' || vars.ATTIC_TRANSFER_AGE_RECIPIENT != '') }}
     strategy:
       fail-fast: false
       matrix:
