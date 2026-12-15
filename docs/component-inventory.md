@@ -1,6 +1,6 @@
 # Component inventory
 
-Captured against `origin/main` @ `b22984b` (2026-12-04). This doc is not
+Captured against `origin/main` @ `9e77d09` (2026-12-15). This doc is not
 imported by the flake and does not affect the build; it is a living inventory
 that must be re-verified against `main` whenever the flake changes.
 
@@ -53,7 +53,7 @@ files by path, and supplies its own `graphics.nix` (no ROCm OpenCL/Ollama;
 | Host | Config | Hostname | Host platform | State version | Local imports |
 | --- | --- | --- | --- | --- | --- |
 | desktop | `configurations/nixos/desktop/default.nix` | `desktop` | `x86_64-linux` | `24.11` | `./boot.nix`, `./hardware.nix`, `./graphics.nix`, `./power.nix`, `./storage.nix` |
-| laptop | `configurations/nixos/laptop/default.nix` | `laptop` | `x86_64-linux` | `24.11` | `./boot.nix`, `./hardware.nix`, `./graphics.nix`, `./power.nix`, `./storage.nix`, `./echo-flashing.nix`, `./esp-flashing.nix`, `./switch-rcm.nix` |
+| laptop | `configurations/nixos/laptop/default.nix` | `laptop` | `x86_64-linux` | `24.11` | `./boot.nix`, `./hardware.nix`, `./graphics.nix`, `./power.nix`, `./storage.nix`, `./echo-flashing.nix`, `./esp-flashing.nix`, `./homebrew.nix`, `./switch-rcm.nix` |
 | console | `configurations/nixos/console/default.nix` | `console` | `x86_64-linux` | `26.05` | `../../../modules/nixos/console/project-alpha-runner.nix`, `../../../modules/nixos/console/project-alpha-egress.nix`, `../desktop/boot.nix`, `../desktop/hardware.nix`, `../desktop/power.nix`, `../desktop/storage.nix`, `./graphics.nix` |
 
 `configurations/nixos/console/default.nix` (console only): `nix.settings.extra-substituters`
@@ -161,6 +161,21 @@ the active seat user open a Switch 1 in RCM/APX mode (vendor `0955` NVIDIA, prod
 a browser WebUSB payload tool. No `MODE` or `GROUP`. Like the two flashing modules, a udev
 package rather than `services.udev.extraRules`, whose `99-local.rules` sorts after the uaccess
 step.
+
+`configurations/nixos/laptop/homebrew.nix` (laptop only): upstream Linux
+Homebrew through two laptop-only `pkgs.buildFHSEnv` launchers,
+`environment.systemPackages = [ brew brew-setup ]`, both using the normal
+`/home/linuxbrew/.linuxbrew` prefix. `brew` executes the installed prefix's
+`bin/brew` with its arguments and status preserved and prints the setup command
+when it is absent; `brew-setup` is the explicit, unprivileged first-time entry
+point, refusing root and a non-empty prefix and running the immutable,
+hash-pinned upstream installer from `Homebrew/install` commit `d17e742`
+(2026-12-02). The FHS environment adds only `curl`, `file`, `git`, `procps`,
+`unzip` and `which` over `buildFHSEnv`'s base tools. `systemd.tmpfiles.rules`
+provision only `/home/linuxbrew` and `/home/linuxbrew/.linuxbrew` for the laptop
+account, non-recursively and with no cleanup policy. Formula binaries stay
+under the prefix and off the global `PATH`; bottles are not promised to run
+outside the FHS environment.
 
 `configurations/home/kevin.nix` defines the shared home configuration (`me =
 { username = "kevin"; … }`, imports `self.homeModules.default`,
