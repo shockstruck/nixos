@@ -165,17 +165,20 @@ step.
 `configurations/nixos/laptop/homebrew.nix` (laptop only): upstream Linux
 Homebrew through two laptop-only `pkgs.buildFHSEnv` launchers,
 `environment.systemPackages = [ brew brew-setup ]`, both using the normal
-`/home/linuxbrew/.linuxbrew` prefix. `brew` executes the installed prefix's
-`bin/brew` with its arguments and status preserved and prints the setup command
-when it is absent; `brew-setup` is the explicit, unprivileged first-time entry
-point, refusing root and a non-empty prefix and running the immutable,
-hash-pinned upstream installer from `Homebrew/install` commit `d17e742`
-(2026-12-02). The FHS environment adds only `curl`, `file`, `git`, `procps`,
-`unzip` and `which` over `buildFHSEnv`'s base tools. `systemd.tmpfiles.rules`
-provision only `/home/linuxbrew` and `/home/linuxbrew/.linuxbrew` for the laptop
-account, non-recursively and with no cleanup policy. Formula binaries stay
-under the prefix and off the global `PATH`; bottles are not promised to run
-outside the FHS environment.
+`/home/linuxbrew/.linuxbrew` prefix. `brew` rejects root before executing the
+installed prefix's `bin/brew`, preserves arguments and status, and prints the
+setup command when it is absent; `brew-setup` is the explicit, unprivileged
+first-time entry point, refusing root, a missing/unwritable/unlistable prefix
+and an existing `bin/brew` or other non-empty prefix, then running the
+immutable, hash-pinned upstream installer from `Homebrew/install` commit
+`d17e742` (2026-12-02). The FHS environment adds only `curl`, `file`, `gcc`,
+`git`, `gnumake`, `procps`, `unzip` and `which` over `buildFHSEnv`'s base tools.
+`systemd.tmpfiles.rules` has one creation-only `d` rule for
+`/home/linuxbrew/.linuxbrew` (`:`-prefixed mode and ownership leave an existing
+directory untouched), with no cleanup policy; tmpfiles creates the missing
+`/home/linuxbrew` parent as root with mode 0755. Formula binaries stay under
+the prefix and off the global `PATH`; bottles are not promised to run outside
+the FHS environment.
 
 `configurations/home/kevin.nix` defines the shared home configuration (`me =
 { username = "kevin"; … }`, imports `self.homeModules.default`,
