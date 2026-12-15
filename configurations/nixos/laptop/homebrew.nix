@@ -1,8 +1,9 @@
 # Upstream Linux Homebrew for the laptop. `brew` and `brew-setup` are
 # laptop-only, FHS-wrapped entry points for the normal writable
 # /home/linuxbrew/.linuxbrew prefix; no formula binaries are added to the
-# system PATH. The prefix itself is provisioned by tmpfiles, non-recursively
-# and without a cleanup policy, so existing Homebrew data stays where it is.
+# system PATH. The prefix directory itself is provisioned by one creation-only
+# tmpfiles rule, without a cleanup policy, so existing Homebrew data and
+# permissions stay where they are.
 # The installer is pinned here rather than taken from a flake input, and it is
 # only run by the explicit brew-setup command, never at activation or from the
 # ordinary launcher. Bottles are not promised to run outside the FHS
@@ -22,21 +23,31 @@ let
 
   # Homebrew's Linux requirements outside what buildFHSEnv already supplies
   # (bash, coreutils, tar/gzip/bzip2/xz, grep/sed/awk, findutils, diffutils,
-  # less, shadow).
+  # less, shadow). buildFHSEnv includes gcc.cc.lib for runtime libraries, not
+  # the compiler itself, so add gcc and gnumake for Homebrew's required
+  # development tools.
   fhsPackages = p: [
     p.curl
     p.file
+    p.gcc
     p.git
+    p.gnumake
     p.procps
     p.unzip
     p.which
   ];
 
   brewLaunch = pkgs.writeShellScript "brew-launch" ''
+    if [ "$(id -u)" -eq 0 ]; then
+      echo "brew must run as an unprivileged user, not root." >&2
+      exit 1
+    fi
+
     if [ ! -x ${brewBinary} ]; then
       echo "Homebrew is not installed yet. Run: brew-setup" >&2
       exit 1
     fi
+
     exec ${brewBinary} "$@"
   '';
 
@@ -51,12 +62,27 @@ let
       exit 1
     fi
 
+    if [ ! -d ${brewPrefix} ]; then
+      echo "Homebrew prefix ${brewPrefix} is missing; rebuild the laptop so tmpfiles creates it." >&2
+      exit 1
+    fi
+
+    if [ ! -r ${brewPrefix} ] || [ ! -w ${brewPrefix} ] || [ ! -x ${brewPrefix} ]; then
+      echo "Homebrew prefix ${brewPrefix} is not readable, writable and searchable by $(id -un)." >&2
+      exit 1
+    fi
+
+    if ! listing="$(ls -A ${brewPrefix})"; then
+      echo "Cannot list Homebrew prefix ${brewPrefix}." >&2
+      exit 1
+    fi
+
     if [ -e ${brewBinary} ]; then
       echo "Homebrew is already installed at ${brewPrefix}; refusing to reinstall it." >&2
       exit 1
     fi
 
-    if [ -n "$(ls -A ${brewPrefix} 2>/dev/null)" ]; then
+    if [ -n "${listing}" ]; then
       echo "Refusing to bootstrap into non-empty ${brewPrefix}." >&2
       exit 1
     fi
@@ -75,12 +101,13 @@ in
     (mkBrewFHS "brew-setup" brewSetup)
   ];
 
-  # The dedicated prefix is the only thing provisioned here. `d` creates or
-  # fixes up just these two directories, never their contents, and no age or
-  # cleanup argument is given. The laptop account owns it so the unprivileged
-  # installer can write the Homebrew repository without sudo.
+  # The only tmpfiles rule provisions the dedicated prefix directory. `d` with
+  # `:` prefixed mode and ownership applies those fields only when creating the
+  # directory, leaving existing permissions and ownership untouched, and there
+  # is no age or cleanup argument. tmpfiles implicitly creates the missing
+  # /home/linuxbrew parent as root with mode 0755; the laptop account owns
+  # .linuxbrew on creation so the unprivileged installer can write it.
   systemd.tmpfiles.rules = [
-    "d /home/linuxbrew 0755 ${laptopUser} users -"
-    "d ${brewPrefix} 0755 ${laptopUser} users -"
+    "d ${brewPrefix} :0755 :${laptopUser} :users -"
   ];
 }
