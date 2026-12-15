@@ -82,7 +82,7 @@ let
       exit 1
     fi
 
-    if [ -n "${listing}" ]; then
+    if [ -n "''${listing}" ]; then
       echo "Refusing to bootstrap into non-empty ${brewPrefix}." >&2
       exit 1
     fi
