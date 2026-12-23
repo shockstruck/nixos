@@ -39,11 +39,6 @@ jobs:
       # GITHUB_TOKEN only needs to fetch the source; every write below is done
       # with the App installation token.
       contents: read
-      # DeterminateSystems/nix-installer-action reads an OIDC token to enable
-      # FlakeHub. Without this it logs "FlakeHub is disabled because the
-      # workflow is misconfigured" and runs without the FlakeHub cache.
-      # https://docs.determinate.systems/guides/github-actions/#nix-installer-action
-      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -96,7 +91,7 @@ jobs:
           git commit -m "flake.nix: bump pinned inputs to their latest release"
 
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
+        uses: nixbuild/nix-quick-install-action@1f095fee853b33114486cfdeae62fa099cda35a9 # v33
 
       - name: Update flake.lock
         id: update
@@ -148,8 +143,6 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      # FlakeHub OIDC for nix-installer-action, as in update-lock.
-      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -166,7 +159,7 @@ jobs:
           private-key: ${{ secrets.BOT_APP_PRIVATE_KEY || secrets.BOT_APP_SECRET_KEY }}
 
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
+        uses: nixbuild/nix-quick-install-action@1f095fee853b33114486cfdeae62fa099cda35a9 # v33
 
       # Packages under packages/ pin their own version and hash by hand, so
       # `nix flake update` can never move them — paperweight sat on 0.5.0 while
