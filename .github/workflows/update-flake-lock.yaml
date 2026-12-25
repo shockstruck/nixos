@@ -166,8 +166,8 @@ jobs:
       # upstream had shipped 0.6.0. nix-update bumps each one to its newest
       # upstream release and rewrites the hash, addressing them through the
       # `packages.<system>.<name>` attributes nixos-unified already autowires
-      # from this directory. A package whose src is a local path has no
-      # upstream and is skipped. A package whose release scheme nix-update
+      # from this directory. A package whose src is a local path, or which
+      # has no src at all, is skipped. A package whose release scheme nix-update
       # cannot infer on its own (e.g. a version embedded in a prefixed/suffixed
       # tag) declares extra `nix-update` CLI flags as `passthru.nixUpdateArgs`,
       # which this step reads and forwards.
@@ -178,6 +178,29 @@ jobs:
         id: apps
         run: |
           set -uo pipefail
+
+          # nix-update re-evaluates the package after rewriting it, with a
+          # read-only `nix-instantiate --eval`. This flake's `root = ./.` then
+          # names a second store copy that read-only mode never writes, and the
+          # finished update dies on "path ... is not valid". Drop this patched
+          # build once nix-update passes --read-write-mode itself.
+          expr="$(cat <<'NIX'
+          let
+            flake = builtins.getFlake (toString ./.);
+            pkgs = flake.inputs.nixpkgs.legacyPackages.${builtins.currentSystem};
+          in
+          pkgs.nix-update.overrideAttrs (old: {
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace nix_update/eval.py \
+                --replace-fail '"--eval",' '"--eval", "--read-write-mode",'
+            '';
+          })
+          NIX
+          )"
+          if ! nix_update="$(nix build --impure --no-link --print-out-paths --expr "$expr")"; then
+            echo "::error::could not build the patched nix-update"
+            exit 1
+          fi
 
           summary=""
           bumped=0
@@ -190,6 +213,12 @@ jobs:
               continue
             fi
 
+            if has_src="$(nix eval --json ".#${attr}" --apply 'p: p ? src' 2>/dev/null)" &&
+              [ "$has_src" = false ]; then
+              echo "skip  ${attr}: no src to track, bump it by hand"
+              continue
+            fi
+
             # A package may declare extra nix-update arguments (e.g. --version-regex
             # for prefixed/suffixed release tags) as `passthru.nixUpdateArgs`.
             extra=()
@@ -198,7 +227,7 @@ jobs:
             fi
 
             before="$(git hash-object "$file")"
-            if nix run --inputs-from . nixpkgs#nix-update -- \
+            if "${nix_update}/bin/nix-update" \
               --flake --version=stable "${extra[@]}" "$attr"; then
               after="$(git hash-object "$file")"
               if [ "$before" = "$after" ]; then
