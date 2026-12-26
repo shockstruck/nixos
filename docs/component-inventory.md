@@ -1,6 +1,6 @@
 # Component inventory
 
-Captured against `origin/main` @ `6e5f790` (2026-12-23). This doc is not
+Captured against `origin/main` @ `5848245` (2026-12-26). This doc is not
 imported by the flake and does not affect the build; it is a living inventory
 that must be re-verified against `main` whenever the flake changes.
 
@@ -343,7 +343,7 @@ else is installed per-user via home-manager or by a host profile's own modules.
 | Package | File | Notes |
 | --- | --- | --- |
 | paperweight | `packages/paperweight.nix` | Callpackaged in `modules/home/packages.nix` |
-| firebreak | `packages/firebreak.nix` | firebreak `1.6.0` from PyPI (`fetchPypi`), `buildPythonApplication` with `hatchling`, `pyserial` and `pyusb`; `update-checker` dropped (optional import) and `--no-update-check` wrapped in; `postPatch` makes `child_path()` return `sys.path` for the emOS child; `android-tools` on the wrapper `PATH`. Callpackaged in `configurations/nixos/laptop/echo-flashing.nix`; also a flake output |
+| firebreak | `packages/firebreak.nix` | firebreak `1.14.1` from PyPI (`fetchPypi`), `buildPythonApplication` with `hatchling`, `pyserial` and `pyusb`; `update-checker` dropped (optional import) and `--no-update-check` wrapped in; `postPatch` makes `child_path()` return `sys.path` for the emOS child; `android-tools` on the wrapper `PATH`. Callpackaged in `configurations/nixos/laptop/echo-flashing.nix`; also a flake output |
 | mactahoe-gtk-theme | `packages/mactahoe-gtk-theme.nix` | MacTahoe-Dark GTK theme, `tint` argument (defaults are the vanilla MacTahoe values); consumed by `modules/home/theme/mactahoe.nix` |
 | wallpapers | `packages/wallpapers.nix` | Wallpaper collection (SHOA-1058, `packages/wallpapers/assets/`); consumed by `modules/home/noctalia.nix` |
 | project-alpha-jit-mint | `packages/project-alpha-jit-mint.nix` | Autowired `packages.<system>.project-alpha-jit-mint` flake output for the off-console mint; not installed on any host. |
