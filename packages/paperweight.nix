@@ -21,10 +21,10 @@ appimageTools.wrapType2 {
   nativeBuildInputs = [ makeWrapper ];
 
   extraInstallCommands = ''
-    install -Dm 644 ${appimageContents}/paperweight.desktop $out/share/applications/paperweight.desktop
+    install -Dm 644 ${appimageContents}/*paperweight.desktop $out/share/applications/paperweight.desktop
     install -Dm 644 ${appimageContents}/paperweight.png $out/share/icons/hicolor/512x512/apps/paperweight.png
-    substituteInPlace $out/share/applications/paperweight.desktop \
-      --replace-fail 'Exec=AppRun --no-sandbox %U' 'Exec=paperweight %U'
+    sed -i -E 's/^Exec=AppRun( --no-sandbox)? %U$/Exec=paperweight %U/' $out/share/applications/paperweight.desktop
+    grep -qx 'Exec=paperweight %U' $out/share/applications/paperweight.desktop
     wrapProgram "$out/bin/paperweight" --add-flags "--no-sandbox"
   '';
 
