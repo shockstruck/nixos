@@ -6,11 +6,11 @@
 }:
 let
   pname = "paperweight";
-  version = "0.5.0";
+  version = "1.4.0";
 
   src = fetchurl {
     url = "https://github.com/wslyvh/paperweight/releases/download/v${version}/Paperweight-${version}.AppImage";
-    hash = "sha256-oURDW3fSgwHnwQDzhlO3hHMvx94ooXjYqgl5sqwku38=";
+    hash = "sha256-aZZMdcnkyKiWZJlzKO6WHLMAVU+4U/t35sSDRQtje0o=";
   };
 
   appimageContents = appimageTools.extract { inherit pname version src; };
