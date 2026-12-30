@@ -5,12 +5,12 @@
 }:
 python3Packages.buildPythonApplication rec {
   pname = "firebreak";
-  version = "1.14.1";
+  version = "2.0.1";
   pyproject = true;
 
   src = fetchPypi {
     inherit pname version;
-    hash = "sha256-Wp3v2K9K5XOEtSy7ianlyv1NOa4OXnn6SasVnl583Hs=";
+    hash = "sha256-89cL3BOFFe3wodwM8O6sNLnGOrde3fsS/DK9Cr0KBzI=";
   };
 
   build-system = [ python3Packages.hatchling ];
