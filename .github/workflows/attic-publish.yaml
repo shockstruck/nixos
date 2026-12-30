@@ -583,7 +583,10 @@ jobs:
             # attic push skips paths the remote cache already holds, so retrying
             # after a transient disconnect resumes the upload instead of repeating it.
             attempt=1
-            until attic push "$ATTIC_CACHE_NAME" "$path"; do
+            # One upload at a time: Attic's SQLite pool has one connection, and
+            # finishing a large path queues one update per chunk, so parallel
+            # uploads time out.
+            until attic push --jobs 1 "$ATTIC_CACHE_NAME" "$path"; do
               if [ "$attempt" -ge 3 ]; then
                 echo "::error::attic push failed for $path after $attempt attempts."
                 exit 1
