@@ -1,6 +1,6 @@
 # Component inventory
 
-Captured against `origin/main` @ `5848245` (2026-12-26). This doc is not
+Captured against `origin/main` @ `905e680` (2026-12-30). This doc is not
 imported by the flake and does not affect the build; it is a living inventory
 that must be re-verified against `main` whenever the flake changes.
 
@@ -9,23 +9,23 @@ that must be re-verified against `main` whenever the flake changes.
 Every top-level input of `flake.nix`, with its declared source URL and the locked
 rev recorded in `flake.lock` (12-char rev shown). The URL refs below are the
 declared refs from `flake.nix`; they match each lock node's `original.ref`
-(`nixos-unstable`, `v1.7.0`, `v5.6.0`).
+(`nixos-unstable`, `v1.7.0`, `v5.8.0`).
 
 | Input | Source URL | Locked rev | Follows |
 | --- | --- | --- | --- |
-| nixpkgs | `github:nixos/nixpkgs/nixos-unstable` | `6e1caf37ba85` | — |
-| nix-darwin | `github:LnL7/nix-darwin` | `594c680c429b` | nixpkgs |
-| home-manager | `github:nix-community/home-manager` | `5f5abf5eb8de` | nixpkgs |
-| disko | `github:nix-community/disko` | `44761d4f745b` | nixpkgs |
-| flake-parts | `github:hercules-ci/flake-parts` | `ea2630b74709` | — |
-| nixos-hardware | `github:NixOS/nixos-hardware` | `ea392e959341` | nixpkgs |
-| nixos-unified | `github:srid/nixos-unified` | `94773b76bb1f` | — |
+| nixpkgs | `github:nixos/nixpkgs/nixos-unstable` | `c4761e97a7a1` | — |
+| nix-darwin | `github:LnL7/nix-darwin` | `2f904fcb274f` | nixpkgs |
+| home-manager | `github:nix-community/home-manager` | `eb92f53d53ba` | nixpkgs |
+| disko | `github:nix-community/disko` | `2e99380b326b` | nixpkgs |
+| flake-parts | `github:hercules-ci/flake-parts` | `63bf28d1422c` | — |
+| nixos-hardware | `github:NixOS/nixos-hardware` | `d53962be76d4` | nixpkgs |
+| nixos-unified | `github:srid/nixos-unified` | `636397c4ba9d` | — |
 | stasis | `github:saltnpepper97/stasis/v1.7.0` | `6bdcd3423ebf` | nixpkgs, flake-parts |
-| nix-index-database | `github:nix-community/nix-index-database` | `c0407c1190fd` | nixpkgs |
-| nixvim | `github:nix-community/nixvim` | `b67578f451bd` | nixpkgs, flake-parts |
-| luciole | `github:noctalia-dev/luciole` | `8768eb1d85f7` | nixpkgs |
-| noctalia | `github:noctalia-dev/noctalia-shell/v5.6.0` | `a5444b9a2c2b` | nixpkgs |
-| nix-cachyos-kernel | `github:xddxdd/nix-cachyos-kernel/release` | `1c58b5ecf393` | flake-parts (not nixpkgs: upstream forbids it) |
+| nix-index-database | `github:nix-community/nix-index-database` | `ba314c10f17f` | nixpkgs |
+| nixvim | `github:nix-community/nixvim` | `12e8f8b1de16` | nixpkgs, flake-parts |
+| luciole | `github:noctalia-dev/luciole` | `d664822f8de2` | nixpkgs |
+| noctalia | `github:noctalia-dev/noctalia-shell/v5.8.0` | `102ad37c506c` | nixpkgs |
+| nix-cachyos-kernel | `github:xddxdd/nix-cachyos-kernel/release` | `70b9fba33d2b` | flake-parts (not nixpkgs: upstream forbids it) |
 
 Inputs that follow `nixpkgs`: `nix-darwin`, `home-manager`, `disko`,
 `nixos-hardware`, `stasis`, `nix-index-database`, `nixvim`, `noctalia`, `luciole`.
@@ -53,7 +53,7 @@ files by path, and supplies its own `graphics.nix` (no ROCm OpenCL/Ollama;
 | Host | Config | Hostname | Host platform | State version | Local imports |
 | --- | --- | --- | --- | --- | --- |
 | desktop | `configurations/nixos/desktop/default.nix` | `desktop` | `x86_64-linux` | `24.11` | `./boot.nix`, `./hardware.nix`, `./graphics.nix`, `./power.nix`, `./storage.nix` |
-| laptop | `configurations/nixos/laptop/default.nix` | `laptop` | `x86_64-linux` | `24.11` | `./boot.nix`, `./hardware.nix`, `./graphics.nix`, `./power.nix`, `./storage.nix`, `./echo-flashing.nix`, `./esp-flashing.nix`, `./homebrew.nix`, `./switch-rcm.nix` |
+| laptop | `configurations/nixos/laptop/default.nix` | `laptop` | `x86_64-linux` | `24.11` | `./boot.nix`, `./hardware.nix`, `./graphics.nix`, `./power.nix`, `./storage.nix`, `./echo-flashing.nix`, `./esp-flashing.nix`, `./switch-rcm.nix` |
 | console | `configurations/nixos/console/default.nix` | `console` | `x86_64-linux` | `26.05` | `../../../modules/nixos/console/project-alpha-runner.nix`, `../../../modules/nixos/console/project-alpha-egress.nix`, `../desktop/boot.nix`, `../desktop/hardware.nix`, `../desktop/power.nix`, `../desktop/storage.nix`, `./graphics.nix` |
 
 `configurations/nixos/console/default.nix` (console only): `nix.settings.extra-substituters`
@@ -162,24 +162,6 @@ a browser WebUSB payload tool. No `MODE` or `GROUP`. Like the two flashing modul
 package rather than `services.udev.extraRules`, whose `99-local.rules` sorts after the uaccess
 step.
 
-`configurations/nixos/laptop/homebrew.nix` (laptop only): upstream Linux
-Homebrew through two laptop-only `pkgs.buildFHSEnv` launchers,
-`environment.systemPackages = [ brew brew-setup ]`, both using the normal
-`/home/linuxbrew/.linuxbrew` prefix. `brew` rejects root before executing the
-installed prefix's `bin/brew`, preserves arguments and status, and prints the
-setup command when it is absent; `brew-setup` is the explicit, unprivileged
-first-time entry point, refusing root, a missing/unwritable/unlistable prefix
-and an existing `bin/brew` or other non-empty prefix, then running the
-immutable, hash-pinned upstream installer from `Homebrew/install` commit
-`d17e742` (2026-12-02). The FHS environment adds only `curl`, `file`, `gcc`,
-`git`, `gnumake`, `procps`, `unzip` and `which` over `buildFHSEnv`'s base tools.
-`systemd.tmpfiles.rules` has one creation-only `d` rule for
-`/home/linuxbrew/.linuxbrew` (`:`-prefixed mode and ownership leave an existing
-directory untouched), with no cleanup policy; tmpfiles creates the missing
-`/home/linuxbrew` parent as root with mode 0755. Formula binaries stay under
-the prefix and off the global `PATH`; bottles are not promised to run outside
-the FHS environment.
-
 `configurations/home/kevin.nix` defines the shared home configuration (`me =
 { username = "kevin"; … }`, imports `self.homeModules.default`,
 `home.stateVersion = "26.05"`), used by `desktop` and `laptop`.
@@ -251,7 +233,7 @@ resolve to their `default.nix`.
 | `nix.nix` | Nix client settings |
 | `noctalia.nix` | Noctalia V5 shell (`programs.noctalia`, systemd user service); active palette MacTahoe (`theme.custom_palette = "mactahoe"`), `eldritch` exported as a selectable custom palette; `package` is the pinned flake's default build; `lockscreen.fingerprint = true` pins the v5.6.0 default so the lock screen reads fprintd over D-Bus (inert on hosts without fprintd) |
 | `packages.nix` | `home.packages` list + `programs.*` (see below) |
-| `shell.nix` | Shell config (zsh, p10k, eza aliases); `home.packages = [ ripgrep ]` + `programs.{eza,fzf,bat}.enable` |
+| `shell.nix` | Shell config (zsh, p10k, eza aliases, bash/zsh init); `home.packages = [ ripgrep ]` + `programs.{eza,fzf,bat}.enable`; guarded Homebrew `brew shellenv` in `programs.bash.initExtra` and `programs.zsh.initContent`, evaluated only when `/home/linuxbrew/.linuxbrew/bin/brew` is executable |
 | `ssh.nix` | `programs.ssh` github.com host config (SHOA-1092) |
 | `theme/default.nix` | Aggregates theme modules → `./eldritch.nix`, `./mactahoe.nix`, `./nullscapes.nix` |
 | `theme/eldritch.nix` | Eldritch base16 palette (SHOA-999); still exported as a Noctalia custom palette, no longer the default |
@@ -263,7 +245,8 @@ resolve to their `default.nix`.
 
 | Module | Contents |
 | --- | --- |
-| `default.nix` | Imports `common`, `./multica.nix` and `./opencode-policy.nix`; firmware, `environment.systemPackages = [ pkgs.docker-compose pkgs.lm_sensors pkgs.pciutils pkgs.usbutils ]` (`sensors`, `lspci`, `lsusb` on every host), networkmanager, `nix.settings.experimental-features = [ "nix-command" "flakes" ]` pin, `nixpkgs.config.allowUnfree`, netbird, openssh, timezone `America/Detroit`, docker, zramSwap |
+| `default.nix` | Imports `common`, `./homebrew.nix`, `./multica.nix` and `./opencode-policy.nix`; firmware, `environment.systemPackages = [ pkgs.docker-compose pkgs.lm_sensors pkgs.pciutils pkgs.usbutils ]` (`sensors`, `lspci`, `lsusb` on every host), networkmanager, `nix.settings.experimental-features = [ "nix-command" "flakes" ]` pin, shared `nix.settings.extra-substituters = [ "https://noctalia.cachix.org" ]` and `extra-trusted-public-keys` for Noctalia's upstream cache (merge-only `extra-` fields; hosts keep their Attic blocks), `nixpkgs.config.allowUnfree`, netbird, openssh, timezone `America/Detroit`, docker, zramSwap |
+| `homebrew.nix` | Shared Linux Homebrew on every NixOS host: two `pkgs.buildFHSEnv` launchers `environment.systemPackages = [ brew brew-setup ]` using `/home/linuxbrew/.linuxbrew`; `brew` rejects root before executing the installed prefix's `bin/brew`, preserves arguments and status, and prints the setup command when it is absent; `brew-setup` is the explicit, unprivileged first-time entry point, refusing root, a missing/unwritable/unlistable prefix and an existing `bin/brew` or other non-empty prefix, then running the immutable, hash-pinned upstream installer from `Homebrew/install` commit `d17e742` (2026-12-02); the FHS environment adds `curl`, `file`, `gcc`, `git`, `gnumake`, `procps`, `unzip` and `which` over `buildFHSEnv`'s base tools; `programs.nix-ld.enable = true` so dynamically linked Linux executables such as bottles find an interpreter and standard libraries on NixOS; `systemd.tmpfiles.rules` has a creation-only `d` rule for `/home/linuxbrew/.linuxbrew` owned by `brewUser` (`builtins.head config.myusers`, with `:`-prefixed mode and ownership leaving an existing directory untouched) and no cleanup policy, while tmpfiles creates the missing `/home/linuxbrew` parent as root with mode 0755, plus an `L+ /usr/bin/bash` compatibility symlink to `${pkgs.bashInteractive}/bin/bash` so Homebrew's `/bin/bash` shebang resolves on NixOS (which provides `/bin/sh` with `/bin -> usr/bin`); formula binaries stay under the prefix and off the global `PATH`, with guarded interactive-shell `shellenv` integration in `modules/home/shell.nix`; bottles are not promised to run outside the FHS environment |
 | `common/default.nix` | Imports `./myusers.nix` |
 | `common/myusers.nix` | Declares the `myusers` and `myhome.dir` options and per-user top-level configuration; system-wide `programs.zsh.enable` |
 | `multica.nix` | Dedicated `multica` system user (`isSystemUser`, own `multica` group, home `/var/lib/multica` created with mode `700`, `bashInteractive` shell for `sudo -u multica -H opencode auth login` / `multica login`, `extraGroups = [ "systemd-journal" "video" "render" ]` only — no `wheel`/`docker`/`libvirtd`/`networkmanager`/`i2c`, not a Nix `trusted-user`); `environment.systemPackages = [ pkgs.multica-cli pkgs.opencode pkgs.lsof pkgs.vulkan-tools pkgs.mesa-demos ]` (the last three back the operator allowlist's `lsof`, `vulkaninfo` and `eglinfo`); a `systemd.tmpfiles.settings."10-multica-games"` `A+` rule granting `u:multica:rX,d:u:multica:rX` recursively on `/home/kevin/UGI_Games` (no entry on `/home/kevin` itself, absent hosts skipped); `systemd.services.multica-daemon` (`multica daemon start --foreground` as `User`/`Group` `multica`, `wantedBy multi-user.target`, after/wants `network-online.target`, `ConditionPathExists` on `/var/lib/multica/.multica/config.json` so it stays inert before `multica login`, `Restart = "on-failure"`, `RestartSec = 10`; environment `HOME`, `MULTICA_DAEMON_AUTO_UPDATE=false`, `MULTICA_SERVER_URL=https://multica.panic.ac` (outranks `config.json`'s `server_url`; the documented on-host login repeats it as `--server-url`), `MULTICA_OPENCODE_PATH` pinned to the opencode build, `MULTICA_CLAUDE_PATH`/`MULTICA_CODEX_PATH` pinned to a non-existent path so only opencode is exposed, `MULTICA_WORKSPACES_ROOT=/var/lib/multica/multica_workspaces`, `PATH=/run/wrappers/bin:/run/current-system/sw/bin` with `enableDefaultPath = false`; hardening `NoNewPrivileges`, `ProtectHome = "tmpfs"` with `BindReadOnlyPaths = [ "-/home/kevin/UGI_Games" ]` (the game library is the only path under `/home` the unit sees, read-only; skipped where it does not exist), `PrivateTmp`, `ProtectKernelTunables`, `RestrictSUIDSGID`, `ProtectSystem = "strict"` with `ReadWritePaths` the home only). Reaches desktop, laptop and console through `default.nix`; no credential declared. Also exposed as `nixosModules.multica` by nixos-unified autowiring |
@@ -333,10 +316,11 @@ console's `shell` import gets the tools its aliases need.
 ### System packages
 
 `environment.systemPackages = [ pkgs.docker-compose pkgs.lm_sensors pkgs.pciutils
-pkgs.usbutils ]` in `modules/nixos/default.nix` and `[ pkgs.multica-cli
-pkgs.opencode pkgs.lsof pkgs.vulkan-tools pkgs.mesa-demos ]` in
-`modules/nixos/multica.nix`, on every NixOS host; everything
-else is installed per-user via home-manager or by a host profile's own modules.
+pkgs.usbutils ]` in `modules/nixos/default.nix`, `brew` and `brew-setup` from the
+shared `modules/nixos/homebrew.nix`, and `[ pkgs.multica-cli pkgs.opencode
+pkgs.lsof pkgs.vulkan-tools pkgs.mesa-demos ]` in `modules/nixos/multica.nix`,
+on every NixOS host; everything else is installed per-user via home-manager or
+by a host profile's own modules.
 
 ## Repo-local packages — `packages/`
 

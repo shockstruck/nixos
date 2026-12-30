@@ -120,8 +120,8 @@ jobs:
         uses: nixbuild/nix-quick-install-action@1f095fee853b33114486cfdeae62fa099cda35a9 # v33
         with:
           nix_conf: |
-            extra-substituters = https://cache.nixos-cuda.org
-            extra-trusted-public-keys = cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M=
+            extra-substituters = https://cache.nixos-cuda.org https://noctalia.cachix.org
+            extra-trusted-public-keys = cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M= noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4=
 
       - name: Evaluate flake outputs
         run: nix flake show --no-write-lock-file
@@ -132,7 +132,7 @@ jobs:
       # Scoped to the paths known to be nixpkgs-fmt clean. Widening this to the
       # whole tree needs one `nix fmt` pass over the other .nix files first.
       - name: Check formatting
-        run: nix fmt -- --check flake.nix modules/nixos/default.nix modules/nixos/common/myusers.nix modules/nixos/gui modules/home/hyprland.nix modules/home/idle.nix modules/home/noctalia.nix modules/home/kitty.nix modules/home/fastfetch.nix modules/home/theme modules/home/brave.nix modules/home/nextcloud.nix modules/home/archives.nix modules/home/luciole.nix configurations/home/kevin.nix configurations/nixos/desktop configurations/nixos/laptop modules/nixos/console configurations/nixos/console configurations/home/console packages/opengameinstaller.nix packages/proton-cachyos-bin.nix packages/steamos-manager.nix packages/steam-notif-daemon.nix modules/nixos/opencode-policy.nix modules/nixos/multica.nix modules/flake/devshell.nix packages/firebreak.nix packages/project-alpha-jit-mint.nix configurations/nixos/laptop/homebrew.nix
+        run: nix fmt -- --check flake.nix modules/nixos/default.nix modules/nixos/common/myusers.nix modules/nixos/gui modules/home/hyprland.nix modules/home/idle.nix modules/home/noctalia.nix modules/home/kitty.nix modules/home/fastfetch.nix modules/home/theme modules/home/brave.nix modules/home/nextcloud.nix modules/home/archives.nix modules/home/luciole.nix configurations/home/kevin.nix configurations/nixos/desktop configurations/nixos/laptop modules/nixos/console configurations/nixos/console configurations/home/console packages/opengameinstaller.nix packages/proton-cachyos-bin.nix packages/steamos-manager.nix packages/steam-notif-daemon.nix modules/nixos/opencode-policy.nix modules/nixos/multica.nix modules/flake/devshell.nix packages/firebreak.nix packages/project-alpha-jit-mint.nix modules/nixos/homebrew.nix
 
       - name: Evaluate workstation configurations
         run: |
@@ -189,8 +189,8 @@ jobs:
         uses: nixbuild/nix-quick-install-action@1f095fee853b33114486cfdeae62fa099cda35a9 # v33
         with:
           nix_conf: |
-            extra-substituters = https://cache.nixos-cuda.org https://cache.xinux.uz https://cache.lantian.pub/lantian
-            extra-trusted-public-keys = cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M= cache.xinux.uz:BXCrtqejFjWzWEB9YuGB7X2MV4ttBur1N8BkwQRdH+0= lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=
+            extra-substituters = https://cache.nixos-cuda.org https://cache.xinux.uz https://cache.lantian.pub/lantian https://noctalia.cachix.org
+            extra-trusted-public-keys = cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M= cache.xinux.uz:BXCrtqejFjWzWEB9YuGB7X2MV4ttBur1N8BkwQRdH+0= lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ= noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4=
             sandbox = true
             sandbox-fallback = false
             fallback = true
@@ -211,8 +211,9 @@ jobs:
 
       # Plan against upstream substituters only (the file cache isn't wired
       # in yet), so this list reflects only what cache.nixos.org, the CUDA
-      # cache and the two CachyOS kernel caches (cache.lantian.pub and
-      # cache.xinux.uz) cannot supply. Of those, only the expensive builds are
+      # cache, Noctalia's Cachix and the two CachyOS kernel caches
+      # (cache.lantian.pub and cache.xinux.uz) cannot supply. Of those, only
+      # the expensive builds are
       # worth caching (ollama, noctalia, stasis, terraform, the nvidia
       # driver, and the CachyOS kernel while neither kernel cache serves it,
       # so it enters the list only then); units, config files and
@@ -233,8 +234,9 @@ jobs:
       # `require-sigs false` is needed because paths we built ourselves
       # carry no signature and there is no signing secret; it is confined to
       # this one command on an ephemeral runner whose substituters are
-      # cache.nixos.org, cache.nixos-cuda.org, the two CachyOS kernel caches
-      # (cache.lantian.pub and cache.xinux.uz) and a cache only this repo's
+      # cache.nixos.org, cache.nixos-cuda.org, Noctalia's Cachix, the two
+      # CachyOS kernel caches (cache.lantian.pub and cache.xinux.uz) and a
+      # cache only this repo's
       # main/own-branch runs can write. nix-quick-install-action installs Nix
       # single-user (no nix-daemon), so the runner user is trusted and this
       # command-line --option is honoured.
@@ -247,7 +249,8 @@ jobs:
       # valid"), so the closures are copied first and then pruned down to
       # the planned paths: only those keep their narinfo and nar. At
       # restore time Nix resolves the pruned references from
-      # cache.nixos.org, the CUDA cache and the two CachyOS kernel caches as it
+      # cache.nixos.org, the CUDA cache, Noctalia's Cachix and the two CachyOS
+      # kernel caches as it
       # would anyway. zstd keeps the copy fast; actions/cache compresses the
       # archive again itself.
       # The result is swapped into the restore path at the end: actions/cache
@@ -309,8 +312,8 @@ jobs:
         uses: nixbuild/nix-quick-install-action@1f095fee853b33114486cfdeae62fa099cda35a9 # v33
         with:
           nix_conf: |
-            extra-substituters = https://cache.nixos-cuda.org https://cache.xinux.uz https://cache.lantian.pub/lantian
-            extra-trusted-public-keys = cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M= cache.xinux.uz:BXCrtqejFjWzWEB9YuGB7X2MV4ttBur1N8BkwQRdH+0= lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=
+            extra-substituters = https://cache.nixos-cuda.org https://cache.xinux.uz https://cache.lantian.pub/lantian https://noctalia.cachix.org
+            extra-trusted-public-keys = cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M= cache.xinux.uz:BXCrtqejFjWzWEB9YuGB7X2MV4ttBur1N8BkwQRdH+0= lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ= noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4=
             fallback = true
 
       - name: Build changed packages

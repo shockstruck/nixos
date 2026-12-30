@@ -15,7 +15,6 @@ in
     ./power.nix
     ./echo-flashing.nix
     ./esp-flashing.nix
-    ./homebrew.nix
     ./switch-rcm.nix
     ./storage.nix
   ];

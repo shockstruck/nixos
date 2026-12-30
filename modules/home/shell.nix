@@ -149,6 +149,10 @@ in
       enable = true;
       initExtra = ''
         # Custom bash profile goes here
+        # Homebrew is optional; initialize it only when brew-setup installed it.
+        if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+        fi
       '';
     };
     # For macOS's default shell.
@@ -214,6 +218,10 @@ in
         setopt interactive_comments
         setopt multios
         setopt histexpand
+        # Homebrew is optional; initialize it only when brew-setup installed it.
+        if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+        fi
         [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
         gf () {
           echo "\033[1;35mKernel $(uname -r)\033[0m"
