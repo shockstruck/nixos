@@ -91,6 +91,123 @@ every host without a manual publish step. Installing the credential alone does
 not configure a host or activate the result: the daemon settings are a separate
 change, and activation and state stay separate.
 
+## Package management
+
+GitOps defines the desired baseline, but ad-hoc CLI tools and desktop
+applications do not need a NixOS rebuild. Keep each package manager in its
+boundary:
+
+| Manager | Responsibility |
+| --- | --- |
+| NixOS | Core OS, kernel, drivers, services, system dependencies |
+| Home Manager | Declarative user environment and shell configuration |
+| Homebrew | Ad-hoc CLI tools |
+| Flatpak | Ad-hoc desktop applications |
+| Bazaar | GUI management of Flatpaks |
+| Attic | Shared Nix binary cache |
+
+Do not migrate existing Nix-managed software indiscriminately, and avoid
+duplicating a package in more than one manager unless there is a clear
+operational benefit. The Homebrew module (`modules/nixos/homebrew.nix`) is
+shared by every NixOS host (`desktop`, `laptop` and `console`).
+
+### Homebrew
+
+Homebrew lives at `/home/linuxbrew/.linuxbrew`, with `brew` and `brew-setup`
+provided as FHS-wrapped commands on every host. Homebrew is optional and must
+never become a dependency for system functionality.
+
+After the first rebuild that activates the shared module, bootstrap Homebrew
+once as your normal user (not root):
+
+```sh
+brew-setup
+```
+
+`brew-setup` is the explicit first-time entry point; it refuses to overwrite an
+existing installation or a non-empty prefix, and the prefix is created by
+tmpfiles during activation. Interactive bash and zsh initialize Homebrew
+automatically through `brew shellenv` only when
+`/home/linuxbrew/.linuxbrew/bin/brew` is executable, so no manual sourcing is
+needed. That guarded shell integration lives in `modules/home/shell.nix` and
+applies to every host's home profile, including the console's.
+
+Daily use:
+
+```sh
+brew install kubectl terraform yq jq gh lazygit k9s
+brew update
+brew upgrade
+brew uninstall <formula>
+brew list
+```
+
+`programs.nix-ld.enable = true` is set on every host so dynamically linked
+Linux executables, including Homebrew bottles, can find an interpreter and
+standard libraries on NixOS. The module also provides a `/usr/bin/bash`
+compatibility symlink (so `/bin/bash` resolves via `/bin -> usr/bin`) because
+Homebrew's `bin/brew` requires `/bin/bash` on NixOS, which only provides
+`/bin/sh` by default. Not every formula has a prebuilt Linux bottle;
+Homebrew may still compile a formula from source, which can be slow or fail
+for formulae that assume a non-NixOS filesystem layout. Homebrew's PATH entries
+can also shadow Nix tools of the same name in an interactive shell, so check
+`command -v <tool>` if the version differs from the Nix-provided one.
+
+### Flatpak and Bazaar
+
+Flatpak is enabled declaratively and Bazaar (`pkgs.bazaar`, the
+`io.github.kolunmi.Bazaar` GUI) is installed by the shared `gui/flatpak.nix`
+module on desktop and via the console's desktop import. A systemd oneshot
+registers the system Flathub remote as the default along with Flathub Beta, and
+Bazaar shows those system remotes. Launch Bazaar from the application launcher
+or run `bazaar`; it manages the same system Flatpaks.
+
+Install, update, remove and inspect Flatpak applications without modifying the
+repository or rebuilding:
+
+```sh
+flatpak install --system flathub <app-id>
+flatpak update --system
+flatpak uninstall --system <app>
+flatpak list --app
+flatpak remotes
+```
+
+Prefer Nix-managed packages that already exist and avoid duplicating the same
+application in both Nix and Flatpak.
+
+### Nix, Attic and Noctalia binary-cache troubleshooting
+
+The private Attic cache pulls through the root-owned netrc at
+`/etc/nix/attic.netrc` (see [Attic binary cache credential](#attic-binary-cache-credential));
+on a host without the credential, run `task attic:setup` as documented there.
+Private cache reads use that netrc; a missing or stale entry causes substitution
+misses. Check the effective Nix configuration on the host:
+
+```sh
+nix config show substituters
+nix config show trusted-public-keys
+# Older Nix: nix show-config | grep -E 'substituters|trusted-public-keys'
+```
+
+The expected substituters include `https://attic.panic.ac/nixos`,
+`https://noctalia.cachix.org`, the nixpkgs cache and the host's kernel/CUDA
+caches; the expected keys include the `nixos` Attic key and
+`noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4=`.
+
+Attic now publishes on every push to `main` (and manual `Attic publish`
+dispatch) without age/sops transfer encryption: the build job uploads the
+plaintext export and run-bound manifest, and the publisher imports, pushes and
+signature-verifies it. Check that the latest `Attic publish` workflow run on
+GitHub Actions succeeded for the revision you are building. If a revision has
+not landed on `main`, the publish run has not finished, or a derivation is
+local/unmerged, Nix still builds it locally — cache misses for unpublished
+derivations are expected. The Noctalia Cachix substituter and key are configured
+in shared NixOS settings, but Noctalia's `inputs.nixpkgs.follows` currently
+overrides its nixpkgs input, so the hashes do not match the system pin and the
+upstream Noctalia cache can still miss until Kevin approves removing that
+`follows` and refreshing `flake.lock`.
+
 ## Desktop session
 
 Both workstations share one declarative Wayland session:

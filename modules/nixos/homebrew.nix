@@ -1,9 +1,11 @@
-# Upstream Linux Homebrew for the laptop. `brew` and `brew-setup` are
-# laptop-only, FHS-wrapped entry points for the normal writable
+# Upstream Linux Homebrew for every NixOS host. `brew` and `brew-setup` are
+# FHS-wrapped entry points for the normal writable
 # /home/linuxbrew/.linuxbrew prefix; no formula binaries are added to the
 # system PATH. The prefix directory itself is provisioned by one creation-only
 # tmpfiles rule, without a cleanup policy, so existing Homebrew data and
-# permissions stay where they are.
+# permissions stay where they are. A second tmpfiles rule creates a
+# compatibility /usr/bin/bash symlink so Homebrew's /bin/bash shebang resolves
+# (NixOS provides /bin/sh with /bin -> usr/bin).
 # The installer is pinned here rather than taken from a flake input, and it is
 # only run by the explicit brew-setup command, never at activation or from the
 # ordinary launcher. Bottles are not promised to run outside the FHS
@@ -12,7 +14,7 @@
 let
   brewPrefix = "/home/linuxbrew/.linuxbrew";
   brewBinary = "${brewPrefix}/bin/brew";
-  laptopUser = builtins.head config.myusers;
+  brewUser = builtins.head config.myusers;
 
   # Homebrew/install commit d17e742 (2026-12-02). The immutable URL keeps the
   # setup path reproducible; the hash is the sha256 of that commit's install.sh.
@@ -63,7 +65,7 @@ let
     fi
 
     if [ ! -d ${brewPrefix} ]; then
-      echo "Homebrew prefix ${brewPrefix} is missing; rebuild the laptop so tmpfiles creates it." >&2
+      echo "Homebrew prefix ${brewPrefix} is missing; rebuild the host so tmpfiles creates it." >&2
       exit 1
     fi
 
@@ -101,13 +103,22 @@ in
     (mkBrewFHS "brew-setup" brewSetup)
   ];
 
-  # The only tmpfiles rule provisions the dedicated prefix directory. `d` with
+  # Homebrew bottles are dynamically linked Linux executables; nix-ld supplies
+  # the dynamic loader and standard libraries they expect on NixOS.
+  programs.nix-ld.enable = true;
+
+  # The first tmpfiles rule provisions the dedicated prefix directory. `d` with
   # `:` prefixed mode and ownership applies those fields only when creating the
   # directory, leaving existing permissions and ownership untouched, and there
   # is no age or cleanup argument. tmpfiles implicitly creates the missing
-  # /home/linuxbrew parent as root with mode 0755; the laptop account owns
-  # .linuxbrew on creation so the unprivileged installer can write it.
+  # /home/linuxbrew parent as root with mode 0755; the configured brew user
+  # owns .linuxbrew on creation so the unprivileged installer can write it.
+  # The second rule links /usr/bin/bash because Homebrew's bin/brew starts with
+  # `#!/bin/bash`, while NixOS only provides /bin/sh with /bin -> usr/bin;
+  # interactive `brew shellenv` runs bin/brew directly, bypassing the FHS
+  # wrapper, so /bin/bash must resolve.
   systemd.tmpfiles.rules = [
-    "d ${brewPrefix} :0755 :${laptopUser} :users -"
+    "d ${brewPrefix} :0755 :${brewUser} :users -"
+    "L+ /usr/bin/bash - - - - ${pkgs.bashInteractive}/bin/bash"
   ];
 }
