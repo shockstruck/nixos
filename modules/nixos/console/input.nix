@@ -9,7 +9,7 @@
 #     `src/*.rules` from fabiscafe/game-devices-udev (controller udev rules);
 #     no ntsync rule in that set, so it doesn't collide with performance.nix's
 #     ntsync udev rule.
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 {
   # Xbox Wireless Adapter dongle; pulls the unfree xone-dongle-firmware
   # (allowUnfree is already set globally in modules/nixos/default.nix).
@@ -28,4 +28,13 @@
   # from fabiscafe/game-devices-udev.
   services.udev.packages = [ pkgs.game-devices-udev-rules ];
   hardware.uinput.enable = true;
+}
+// lib.optionalAttrs (builtins.pathExists (pkgs.path + "/nixos/modules/hardware/xpad-noone.nix")) {
+  # nixpkgs still ships the xpad-noone module and hardware.xone enables it by
+  # default, while the kernel package set no longer carries xpad-noone.
+  # Match the newer hardware.xone module: keep the in-tree xpad driver and
+  # prefer xone's wired transport.
+  hardware.xpad-noone.enable = false;
+  boot.blacklistedKernelModules = lib.mkForce [ "mt76x2u" ];
+  boot.extraModprobeConfig = "softdep xpad pre: xone_wired";
 }
